@@ -178,12 +178,22 @@ def estimates(meta: pd.DataFrame, sc: LogScorer, choice: np.ndarray | None, rewa
 
 
 def ope_report(cfg: Config) -> tuple[pd.DataFrame, int]:
-    """Evaluate on the test clients only: the uplift models (and the OPE copy of the bandit warm
-    start) never saw them. Scoring the training rows would let each target policy pick, in
-    sample, the actions whose logged outcomes happened to be good, and overstate its value."""
+    """Evaluate non-maturity opportunities of the test clients.
+
+    Test clients only: the uplift models (and the OPE copy of the bandit warm start) never saw
+    them. Scoring training rows would let each target policy pick, in sample, the actions whose
+    logged outcomes happened to be good, and overstate its value.
+
+    No maturities: a maturity is a sequential decision. The need is re-detected every day before
+    maturity, and when P0's greedy choice is `reinvest` the decision is deferred to the chosen lead
+    and logged once, while explored alternatives are logged on the day they are drawn. Among
+    logged maturity rows the family shares therefore drift far from `fam_p` (reinvest 0.41 logged
+    vs 0.73 stated where P2 would pick it), and single-row importance weights break (IPS for P2
+    turns negative). Maturity timing is evaluated by the forward simulation instead.
+    """
     meta, X = load_log(cfg)
-    test = meta["test"].to_numpy(bool)
-    meta, X = meta[test].reset_index(drop=True), X[test].reset_index(drop=True)
+    keep = (meta["test"] & (meta["need"] != "maturity")).to_numpy(bool)
+    meta, X = meta[keep].reset_index(drop=True), X[keep].reset_index(drop=True)
     sc = LogScorer(cfg, meta, X)
     rows = [{"policy": P0 + " (as logged)", **estimates(meta, sc, None)}]  # sanity check
     for name, ch in target_choices(sc, cfg).items():

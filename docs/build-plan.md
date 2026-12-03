@@ -56,15 +56,15 @@ checklist below updated. Ask before changing contracts, planted effects or the e
 - [x] Batch, event and conversation modes; snapshots with `rec_id` and hash.
 
 ### M7 Measurement and policy comparison
-- [ ] Hit ladder with configured windows; attribution with and without `rec_id`.
-- [ ] Global and local holdout lift.
-- [ ] Off-policy evaluation (IPS, SNIPS, DR) of P1-P3 from the P0 log.
-- [ ] Forward simulation, 12 weeks, for P0-P3; bandit learns online in P3.
-- [ ] Bootstrap confidence intervals at n = 50 vs n = 20,000.
+- [x] Hit ladder with configured windows; attribution with and without `rec_id`.
+- [x] Global and local holdout lift.
+- [x] Off-policy evaluation (IPS, SNIPS, DR) of P1-P3 from the P0 log.
+- [x] Forward simulation, 12 weeks, for P0-P3; bandit learns online in P3.
+- [x] Bootstrap confidence intervals at n = 50 vs n = 20,000.
 - Accept: `reports/results.md` answers: which policy wins on incremental hits, value,
   quality and opt-outs, and why (linked to planted effects).
 
 ### M8 GenAI speak and artifact export
-- [ ] `genai/speak.py`: segment tone, channel, grounded in house view; deterministic templates
+- [x] `genai/speak.py`: segment tone, channel, grounded in house view; deterministic templates
       as fallback.
-- [ ] `exports/artifact_data.json` per design section 9.
+- [x] `exports/artifact_data.json` per design section 9.

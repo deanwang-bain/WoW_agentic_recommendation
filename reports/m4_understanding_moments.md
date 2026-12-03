@@ -23,4 +23,8 @@
 
 ## Result (dev world)
 Intent accuracy **0.90**, sentiment **0.92**, moment macro-F1 **0.85**. Monitor and Learn are the
-most confused pair. Full-scale numbers are in `reports/truth_check.md`.
+most confused pair.
+
+## Result (full scale, 20,000 clients)
+On all 1.39M utterances: intent **0.905**, sentiment **0.922** (labelled holdout 0.883 / 0.920).
+Moment macro-F1 **0.86** on all 508k sessions. Details in `reports/truth_check.md`.

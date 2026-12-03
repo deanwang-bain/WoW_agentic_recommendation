@@ -29,4 +29,8 @@
 ## Result (dev world, 5,000 clients x 52 weeks)
 Adjusted Rand index vs true advice style **0.59** (it was 0.41 with 90-day trade features and full
 covariance). AD and VA separate cleanly; BD and PR overlap (both low-activity, cash-heavy), which
-is the realistic failure mode. Full-scale numbers are in `reports/truth_check.md`.
+is the realistic failure mode.
+
+## Result (full scale, 20,000 clients x 52 weeks)
+ARI **0.61**; label accuracy after centroid naming 79.9%; mean confidence 0.93. BD and PR remain
+the confused pair. Details in `reports/truth_check.md`.

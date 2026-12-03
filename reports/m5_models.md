@@ -34,4 +34,19 @@
 - Wrapper log-loss 0.56 (oracle 0.53, baseline 0.62).
 - Share-of-wallet MAE 0.48 bands (baseline 0.79).
 - Weak recoveries: P2, P5 and P9. These are small effects, or effects that live in slices with
-  few randomised rows. Full-scale numbers are in `reports/truth_check.md`.
+  few randomised rows.
+
+## Result (full scale, 20,000 clients)
+- Propensity AUC **0.85**; correlation with the true hit probability 0.89.
+- Uplift: correlation with true CATE **0.41** (T) / 0.47 (X) on treated test decisions. P2 still
+  uses T, which has the higher mean Qini (0.013 vs 0.008).
+- P3: BD rm_handoff vs idea +0.11 vs +0.03 (planted 0.15 vs 0.01).
+- P4: reinvest at 30 vs 5 days' lead +0.54 vs +0.20 (planted 0.20 vs 0.03). The direction is
+  recovered; the magnitude is overstated.
+- P6: link_accounts uplift +0.11 for >50% held-away vs +0.08 for <25%, so the gradient is recovered.
+- P10: naive rm_handoff +0.09 vs randomised +0.05 (truth +0.06).
+- Wrapper log-loss 0.56 (oracle 0.54, baseline 0.64). Share-of-wallet MAE 0.53 bands (baseline
+  0.77).
+- Still weak: P2 (explain vs idea for Validators: +0.06 vs +0.06, planted 0.12 vs 0.04), P5 and
+  P9. These are small slices of the randomised arm, and a T-learner with one model per action
+  smooths them away. The bandit's explicit segment interactions (M6) exist for this reason.

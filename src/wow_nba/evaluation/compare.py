@@ -192,7 +192,7 @@ def ope_vs_forward(cfg: Config, raw: dict) -> pd.DataFrame:
         fwd = np.nan
         if name in raw:
             d = raw[name][0]
-            ev = d[d["mode"] == "event"]
+            ev = d[(d["mode"] == "event") & (d["need"] != "maturity")]
             fwd = ev.loc[ev["delivered"], "exposure_hit"].mean() - ev.loc[ev["holdout_flag"] == "global",
                                                                             "exposure_hit"].mean()
         rows.append({"policy": r.policy, "push share": r.push_share,
@@ -201,6 +201,24 @@ def ope_vs_forward(cfg: Config, raw: dict) -> pd.DataFrame:
                      "DR /1k opps": f"{r.dr:.1f} [{r.dr_lo:.1f}, {r.dr_hi:.1f}]",
                      "OPE incr. per push (DR)": r.dr_per_push, "forward incr. per push": fwd})
     return pd.DataFrame(rows)
+
+
+def _ablation_text(pt: pd.DataFrame, on: str, off: str) -> str:
+    """Read the ablation off the numbers rather than asserting a conclusion."""
+    a, b = (pt[pt["policy"] == k].iloc[0] for k in (on, off))
+
+    def rel(x: float, y: float) -> str:
+        return f"{100 * (x / y - 1):+.0f}%" if y else "n/a"
+
+    lo_a, hi_a = (float(v) for v in a["95% CI"].strip("[]").split(","))
+    lo_b, hi_b = (float(v) for v in b["95% CI"].strip("[]").split(","))
+    overlap = lo_a <= b["incr. hits /1k clients"] <= hi_a or lo_b <= a["incr. hits /1k clients"] <= hi_b
+    d = a["incr. hits /1k clients"] - b["incr. hits /1k clients"]
+    return (f"With cooling-off and fatigue on, opt-outs change by {rel(a['opt-outs /1k'], b['opt-outs /1k'])} "
+            f"and complaints by {rel(a['complaints /1k'], b['complaints /1k'])}; incremental hits change by "
+            f"{d:+.0f} per 1,000 clients, which is {'within' if overlap else 'outside'} the noise of the two "
+            "estimates. The rules guard the relationship (P5 anxiety, P8 fatigue); whether they cost "
+            "incremental hits is a question the sample size has to answer.")
 
 
 def results_report(cfg: Config, truth_section: str = "") -> str:
@@ -271,8 +289,11 @@ def results_report(cfg: Config, truth_section: str = "") -> str:
             "policy's incremental exposure hits per 1,000 event opportunities, from the history log "
             "alone, scored on the 20% test clients the models never trained on. The target picks an "
             "action family or `none` on each logged opportunity, with the exposure as logged; the "
-            "holdout propensity is the realised holdout share of the log. The last column is the "
-            "forward-simulated incremental hit rate per delivered push in event mode, for comparison. "
+            "holdout propensity is the realised holdout share of the log. Maturities are left out: "
+            "they are a sequential decision (the need recurs daily and P0 defers its reinvest push to "
+            "the chosen lead), which single-row importance weights cannot represent; the forward "
+            "simulation evaluates them. The last column is the forward-simulated incremental hit rate "
+            "per delivered non-maturity push in event mode, for comparison. "
             "The P0 row is the on-policy sanity check: IPS and SNIPS equal the plain delivered-minus-"
             "holdout difference exactly, and DR must agree within noise. OPE cannot see exposure "
             "re-ranking, budget re-allocation, the quality rules' effect on later decisions or online "
@@ -293,6 +314,5 @@ def results_report(cfg: Config, truth_section: str = "") -> str:
                     + table(pt[pt["policy"].isin(abl)][["policy", "incr. hits /1k clients", "raw hit rate",
                                                          "quality of hits", "opt-outs /1k", "complaints /1k",
                                                          "pushes /1k clients/wk"]], "{:.3f}")
-                    + "\n\nCooling-off and fatigue rules cost little or no incremental value and avoid "
-                    "opt-outs and complaints. Rules are part of the value, not a tax on it (P5, P8).")
+                    + "\n\n" + _ablation_text(pt, *abl))
     return str(write_report("results.md", "Results: policy comparison", secs))

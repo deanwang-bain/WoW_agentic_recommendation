@@ -42,7 +42,11 @@ def test_forward_runs_validate_and_log_propensities(pipeline) -> None:  # noqa: 
     for p, prefix in (("P2_uplift_rules", "F2"), ("P3_bandit", "F3")):
         d = contracts.read("decisions", contracts.forward_run(p))
         assert len(d) > 0 and d["rec_id"].str.startswith(prefix).all()
-        assert d["logging_propensity"].between(0, 1).all()
+        # RM-discretion contacts (P10) are the RM's own choice: no policy, no logging propensity.
+        rm = d["mode"] == "rm"
+        assert (d.loc[rm, "policy"] == "rm_discretion").all() and d.loc[rm, "logging_propensity"].isna().all()
+        d = d[~rm]
+        assert len(d) > 0 and d["logging_propensity"].between(0, 1).all()
         assert (d["policy"] == p).all()
         assert set(d["segment_pred"].dropna()) <= {"AD", "VA", "BD", "PR"}
         conv = d[d["mode"] == "conversation"]

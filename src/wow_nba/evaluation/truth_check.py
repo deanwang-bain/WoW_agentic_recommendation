@@ -514,11 +514,11 @@ def forward_truth(cfg: Config, runs: dict[str, str]) -> str:
     sg = pd.concat(by_seg, axis=1).fillna(0.0).reindex(SEGMENTS)
     why = _why(pd.DataFrame(tot).set_index("policy"), e, sg)
     return ("## Planted truth behind the results\nTrue incremental hits of each policy's delivered "
-            "decisions (sum of planted CATE), per 1,000 treated clients. The observable estimates above "
-            "should fall within their CIs of these; they run somewhat lower because the planted CATE of "
-            "a decision ignores spill-overs between decisions (a buy funded by switching out of another "
-            "recommended exposure; sessions that a push opened, whose recommendations have no holdout "
-            "counterpart). The more a policy contacts, the larger that gap.\n\n"
+            "decisions (sum of planted CATE), per 1,000 treated clients. The observable ranking above "
+            "should match. The observable estimates run lower, because the planted CATE of a decision "
+            "ignores spill-overs between decisions: a buy funded by switching out of another recommended "
+            "exposure, or sessions opened by a push, whose recommendations have no holdout "
+            "counterpart. The more a policy contacts, the larger that gap.\n\n"
             + table(pd.DataFrame(tot), "{:.3f}") + ("\n\n" + why if why else "")
             + "\n\nBy planted effect that applied (a decision can carry several):\n\n"
             + table(e, "{:.1f}", index=True) + "\n\nBy true segment:\n\n" + table(sg, "{:.1f}", index=True))

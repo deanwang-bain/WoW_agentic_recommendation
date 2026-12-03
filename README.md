@@ -35,7 +35,7 @@ uv run wow export-artifact          # exports/artifact_data.json (M8)
 ```
 
 `--clients` and `--weeks` on `make-world` / `run-all` override the world size (default 20,000
-clients x 52 weeks, about an hour end to end on 4 cores). Same seed, same bytes.
+clients x 52 weeks, about 45 minutes end to end on 4 cores). Same seed, same bytes.
 
 ## What to read
 | File | What it answers |

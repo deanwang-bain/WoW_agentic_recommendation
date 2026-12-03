@@ -53,6 +53,14 @@
   that runs the rule (P2 showed about half its true lift on the 5k dev world). Behaviour (P8
   fatigue) still responds only to pushes the client actually received.
 
+## Config additions
+`policies.yaml` adds a `bandit:` section for P3:
+- `warm_weight`: how much the P0 log counts in the warm start (0.2);
+- `noise_var` and `posterior_scale`: the Thompson-sampling noise and the posterior width;
+- `propensity_draws`: the number of posterior draws for the Monte Carlo logging propensity (16).
+
+Contracts are unchanged in M6-M8.
+
 ## Simulator fixes found while building M7
 - **Buys could create money.** Buys are sized as a share of AUM, which includes illiquid holdings,
   and any cash shortfall used to be funded from outside the bank. Frequent traders compounded

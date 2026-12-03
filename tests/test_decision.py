@@ -98,3 +98,4 @@ def test_ope_recovers_known_policy_value() -> None:
     exact = 1000 * (1 - held.mean()) * (r[~held].mean() - r[held].mean())
     assert abs(on["ips"] - exact) < 1e-6 and abs(on["snips"] - exact) < 1e-6
     assert abs(on["dr"] - exact) < 15
+
