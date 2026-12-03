@@ -4,6 +4,7 @@ from wow_nba.contracts.io import (
     TruthAccessError,
     data_dir,
     exists,
+    forward_run,
     read,
     table_path,
     validate,
@@ -12,6 +13,6 @@ from wow_nba.contracts.io import (
 from wow_nba.contracts.schemas import ALL, OBSERVABLE, TRUTH, is_restricted, schema
 
 __all__ = [
-    "ALL", "OBSERVABLE", "TRUTH", "TruthAccessError", "data_dir", "exists", "is_restricted", "read",
+    "ALL", "OBSERVABLE", "TRUTH", "TruthAccessError", "data_dir", "exists", "forward_run", "is_restricted", "read",
     "schema", "table_path", "validate", "write",
 ]

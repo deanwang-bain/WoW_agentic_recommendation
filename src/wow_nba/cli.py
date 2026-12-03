@@ -109,10 +109,12 @@ def simulate(
 @app.command()
 def evaluate() -> None:
     """Hit ladder, holdout lift, off-policy evaluation and policy comparison (M7)."""
-    from wow_nba.evaluation.compare import results_report
+    from wow_nba.evaluation import truth_check
+    from wow_nba.evaluation.compare import results_report, runs
 
     cfg = _cfg()
-    typer.echo(results_report(cfg))
+    rs = runs(cfg)
+    typer.echo(results_report(cfg, truth_check.forward_truth(cfg, rs) if rs else ""))
 
 
 @app.command("export-artifact")

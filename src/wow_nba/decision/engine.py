@@ -181,6 +181,28 @@ def select(
     return out
 
 
+def family_propensities(chosen: pd.DataFrame, sorted_arrays: tuple[np.ndarray, np.ndarray, np.ndarray],
+                         eps: float, local: float, preference: bool) -> list[dict[str, float]]:
+    """Probability that the epsilon-greedy selection lands on each action family, per decision.
+
+    Logged so off-policy evaluation can work at the action-family level (with the exposure as
+    logged), where the target policy's choice can be computed from the decision row alone.
+    """
+    act = sorted_arrays[0]
+    out = []
+    for s0, n in zip(chosen["_start"].to_numpy(int), chosen["_count"].to_numpy(int), strict=True):
+        a = act[s0:s0 + n]
+        fams, cnt = np.unique(a, return_counts=True)
+        g = a[0]
+        second = a[1] if n > 1 else g
+        alt = next((x for x in a if x != g), g) if preference else second
+        p = {str(f): eps * c / n for f, c in zip(fams, cnt, strict=True)}
+        p[str(g)] += (1 - eps) * (1 - local)
+        p[str(alt)] += (1 - eps) * local
+        out.append({k: round(v, 6) for k, v in p.items()})
+    return out
+
+
 def scores_json(chosen: pd.DataFrame, sorted_arrays: tuple[np.ndarray, np.ndarray, np.ndarray],
                 top: int = 5) -> list[str]:
     """Top candidates and their scores per chosen decision (for the frozen snapshot)."""
@@ -242,6 +264,9 @@ class RecordBuilder:
                 "dd10": round(float(view.dd10[c]), 5), "hv_delta": int(r.hv_delta),
                 "lead_prob": round(float(getattr(r, "lead_prob", 1.0)), 5),
             }
+            fam = getattr(r, "fam_p", None)
+            if isinstance(fam, dict):
+                ctx["fam_p"] = fam
             ctx_json = json.dumps(ctx, sort_keys=True)
             ts = view.ts.normalize() + pd.Timedelta(hours=float(hours[i]))
             snap = hashlib.sha256(
@@ -284,6 +309,7 @@ def run_event_mode(
                     preference=policy.preference)
     if chosen.empty:
         return pd.DataFrame()
+    _policy_propensity(policy, cands, score, chosen, cfg)
     sorted_arrays = chosen.attrs["sorted"]
     o = opps.iloc[chosen["opp"].to_numpy()].reset_index(drop=True)
     chosen = pd.concat([chosen.reset_index(drop=True), o.drop(columns=["key"])], axis=1)
@@ -291,13 +317,34 @@ def run_event_mode(
     pri = policy.priority(chosen)
     chosen = chosen.iloc[np.argsort(-pri, kind="stable")[:budget]].reset_index(drop=True)
     chosen["scores"] = scores_json(chosen, sorted_arrays)
+    _family_column(policy, chosen, sorted_arrays, cfg)
     gh = global_holdout[chosen["client_idx"].to_numpy(int)]
     chosen["holdout_flag"] = np.where(gh, "global", chosen["holdout_flag"])
     chosen["delivered"] = ~gh
     chosen["session_id"] = None
     mapper = ProductMapper(view, builder.wrappers)
+    policy.prepare(chosen)
     return builder.build(chosen, view, "event", mapper, rules, policy.quality_rules,
                          segment_pred=policy.segments(view), wrapper_probs=policy.wrapper_probs)
+
+
+def _policy_propensity(policy, cands: pd.DataFrame, score: np.ndarray, chosen: pd.DataFrame,  # noqa: ANN001
+                       cfg: Config) -> None:
+    """Policies whose randomness is not epsilon-greedy (Thompson sampling) supply their own
+    probability of the logged choice; it replaces the epsilon-greedy one in place."""
+    fn = getattr(policy, "logged_propensity", None)
+    if fn is None:
+        return
+    p = fn(cands, np.isfinite(score), chosen, cfg.policies.holdouts.local)
+    if p is not None:
+        chosen["propensity"] = p
+
+
+def _family_column(policy, chosen: pd.DataFrame, sorted_arrays: tuple, cfg: Config) -> None:  # noqa: ANN001
+    if getattr(policy, "logged_propensity", None) is not None or chosen.empty:
+        return
+    chosen["fam_p"] = family_propensities(chosen, sorted_arrays, policy.epsilon, cfg.policies.holdouts.local,
+                                          policy.preference)
 
 
 def p0_priority(chosen: pd.DataFrame) -> np.ndarray:
@@ -333,7 +380,9 @@ def run_conversation_mode(
                     preference=policy.preference)
     if chosen.empty:
         return pd.DataFrame()
+    _policy_propensity(policy, cands, score, chosen, cfg)
     chosen["scores"] = scores_json(chosen, chosen.attrs["sorted"])
+    _family_column(policy, chosen, chosen.attrs["sorted"], cfg)
     oi = chosen["opp"].to_numpy()
     o = opps.iloc[oi].reset_index(drop=True)
     chosen = pd.concat([chosen.reset_index(drop=True), o.drop(columns=["key"])], axis=1)
@@ -348,6 +397,7 @@ def run_conversation_mode(
     hours = s["hour"].to_numpy(float)[oi]
     mom = None if moment is None else np.asarray(moment)[keep][oi]
     mapper = ProductMapper(view, builder.wrappers)
+    policy.prepare(chosen)
     return builder.build(chosen, view, "conversation", mapper, rules, policy.quality_rules,
                          hour=hours, segment_pred=policy.segments(view), moment_pred=mom,
                          wrapper_probs=policy.wrapper_probs)

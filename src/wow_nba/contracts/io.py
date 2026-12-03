@@ -27,6 +27,11 @@ def data_dir() -> Path:
     return repo_root() / "data"
 
 
+def forward_run(policy: str, ablate: set[str] | None = None) -> str:
+    """Run directory for a forward simulation of `policy` (optionally with quality rules off)."""
+    return f"forward/{policy}" + (f"__no_{'_'.join(sorted(ablate))}" if ablate else "")
+
+
 def table_path(name: str, run: str = "history") -> Path:
     """Observable tables live in data/<run>/, truth in data/truth/<run>/."""
     base = data_dir() / "truth" if is_restricted(name) else data_dir()
@@ -70,7 +75,8 @@ def write(name: str, df: pd.DataFrame, run: str = "history") -> Path:
     return path
 
 
-def read(name: str, run: str = "history", columns: list[str] | None = None) -> pd.DataFrame:
+def read(name: str, run: str = "history", columns: list[str] | None = None,
+         filters: list[tuple] | None = None) -> pd.DataFrame:
     if is_restricted(name) and not _caller_allowed(writing=False):
         raise TruthAccessError(
             f"truth table {name!r} may only be read by evaluation/truth_check.py"
@@ -78,7 +84,7 @@ def read(name: str, run: str = "history", columns: list[str] | None = None) -> p
     path = table_path(name, run)
     if not path.exists():
         raise FileNotFoundError(f"{path} not found; run `wow make-world` first")
-    return pd.read_parquet(path, columns=columns)
+    return pd.read_parquet(path, columns=columns, filters=filters)
 
 
 def exists(name: str, run: str = "history") -> bool:

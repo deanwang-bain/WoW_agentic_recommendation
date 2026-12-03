@@ -18,11 +18,13 @@ from sklearn.metrics import f1_score, log_loss, roc_auc_score
 
 from wow_nba import contracts
 from wow_nba.config import Config
+from wow_nba.decision.engine import ELIGIBLE
 from wow_nba.evaluation.hit_ladder import complete_window
 from wow_nba.features.client import CLIENT_FEATURES, weekly_client_features
 from wow_nba.features.context import CATEGORICAL, NUMERIC, _categories, _static, decision_features
 from wow_nba.features.session import session_features
 from wow_nba.models import registry
+from wow_nba.models.bandit import fit_warm_start
 from wow_nba.models.intent import IntentClassifier
 from wow_nba.models.moment import MomentDetector
 from wow_nba.models.propensity import PropensityModel
@@ -160,6 +162,13 @@ def train_all(cfg: Config, log: Callable[[str], None] = print) -> list[str]:
     best = max(("T", "X"), key=lambda k: np.mean(list(qini[k].values()) or [0]))
     metrics["uplift_choice"] = best
     log(f"uplift: Qini T {np.mean(list(qini['T'].values())):.4f}, X {np.mean(list(qini['X'].values())):.4f}; using {best}")
+    # Bandit warm start (P3) on the same rows: one linear arm per action plus the control arm.
+    bc = cfg.policies.bandit
+    arms = sorted({a for acts in ELIGIBLE.values() for a in acts}) + ["control"]
+    ts = fit_warm_start(X[ra], arm[ra], y[ra], arms, bc.warm_weight)
+    ts.noise_var, ts.scale = bc.noise_var, bc.posterior_scale
+    registry.save("bandit", ts)
+    log(f"bandit: warm start on {int(ra.sum()):,} rows, {len(arms)} arms, d={ts.d}")
     naive_rows = (d["delivered"].to_numpy() | (d["holdout_flag"] == "global").to_numpy())
     naive_arm = np.where(d["holdout_flag"] == "global", "control", d["action"].to_numpy(str))
     registry.save("uplift_naive", UpliftModel("T").fit(X[naive_rows & ~test], naive_arm[naive_rows & ~test],
@@ -177,11 +186,14 @@ def train_all(cfg: Config, log: Callable[[str], None] = print) -> list[str]:
     avail = wrapper_availability(st, cfg)[buys.loc[wtest, "primary_exposure"].to_numpy()]
     pw = wm.predict_proba(WX[wtest], avail)
     yt = np.array([wrappers.index(w) for w in buys.loc[wtest, "wrapper"]])
-    metrics["wrapper_logloss"] = float(log_loss(yt, np.clip(pw, 1e-6, 1), labels=list(range(len(wrappers)))))
+    pw_c = np.clip(pw, 1e-6, 1)
+    metrics["wrapper_logloss"] = float(log_loss(yt, pw_c / pw_c.sum(axis=1, keepdims=True), labels=list(range(len(wrappers)))))
     freq = pd.crosstab(buys.loc[~wtest, "primary_exposure"], buys.loc[~wtest, "wrapper"], normalize="index")
     freq = freq.reindex(columns=wrappers, fill_value=0)
     base = freq.reindex(buys.loc[wtest, "primary_exposure"]).fillna(1 / len(wrappers)).to_numpy()
-    metrics["wrapper_logloss_exposure_baseline"] = float(log_loss(yt, np.clip(base, 1e-6, 1), labels=list(range(len(wrappers)))))
+    base = np.clip(base, 1e-6, 1)
+    metrics["wrapper_logloss_exposure_baseline"] = float(log_loss(yt, base / base.sum(axis=1, keepdims=True),
+                                                                  labels=list(range(len(wrappers)))))
     registry.save("wrapper", wm)
     pd.DataFrame({"test": wtest}).to_parquet(fdir / "wrapper_split.parquet", index=False)
     log(f"wrapper: log-loss {metrics['wrapper_logloss']:.3f} vs exposure baseline {metrics['wrapper_logloss_exposure_baseline']:.3f}")
@@ -206,7 +218,7 @@ def train_all(cfg: Config, log: Callable[[str], None] = print) -> list[str]:
 
     (registry.model_dir() / "metrics.json").write_text(json.dumps(metrics, indent=2, default=float))
     return ["intent", "segmentation", "moment", "propensity", "uplift_T", "uplift_X", "uplift_naive",
-            "wrapper", "sow"]
+            "bandit", "wrapper", "sow"]
 
 
 def wrapper_features(client_ids: np.ndarray, exposure_ids: np.ndarray, ts: pd.Series | pd.Timestamp,

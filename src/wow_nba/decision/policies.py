@@ -41,6 +41,9 @@ class Policy:
     def segments(self, view: ObservableView) -> np.ndarray | None:
         return None
 
+    def prepare(self, chosen: pd.DataFrame) -> None:
+        """Called once per batch before snapshots are built (e.g. to batch model lookups)."""
+
     def wrapper_probs(self, client_idx: int, exposure_idx: int) -> np.ndarray | None:
         return None
 
@@ -63,17 +66,32 @@ class Policy:
         act = np.ones(len(opps), dtype=bool)
         prob = np.ones(len(opps))
         options = lp.explore_maturity_lead_days
+        keys = opps["key"].to_numpy(str)
+        mat = np.flatnonzero(opps["need"].to_numpy(str) == "maturity")
+        seen: set[str] = set()
+        new = []
+        for i in mat:
+            if keys[i] not in self.lead_choice and keys[i] not in seen:
+                seen.add(keys[i])
+                new.append(i)
+        if new:
+            for i, choice in zip(new, self.choose_leads(opps.iloc[new], view, rng, options), strict=True):
+                self.lead_choice[keys[i]] = choice
         for i, (need, key, lead) in enumerate(opps[["need", "key", "lead_days"]].itertuples(index=False)):
             if need != "maturity":
                 continue
-            if key not in self.lead_choice:
-                self.lead_choice[key] = self.choose_lead(opps.iloc[i], view, rng, options)
             target, p = self.lead_choice[key]
             act[i] = lead <= target and not self.lead_choice.get(key + "#done")
             prob[i] = p
             if act[i]:
                 self.lead_choice[key + "#done"] = (1, 1.0)
         return act, prob
+
+    def choose_leads(self, opps: pd.DataFrame, view: ObservableView, rng: np.random.Generator,
+                     options: list[int]) -> list[tuple[int, float]]:
+        """Lead time (and its probability) for each newly seen maturing lot. Learned policies
+        override this with a batched model evaluation."""
+        return [self.choose_lead(opps.iloc[i], view, rng, options) for i in range(len(opps))]
 
     def choose_lead(self, opp: pd.Series, view: ObservableView, rng: np.random.Generator,
                     options: list[int]) -> tuple[int, float]:

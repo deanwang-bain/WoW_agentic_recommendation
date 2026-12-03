@@ -55,6 +55,12 @@ ranker:
   push_cost_sgd: 2.0              # P2 pushes only if expected incremental value exceeds this
   min_hit_sgd: 1000               # net flow needed to count an exposure hit
 
+bandit:                           # P3: linear Thompson sampling on uplift (models/bandit.py)
+  warm_weight: 0.2                # warm start from the P0 log, down-weighted so it keeps learning
+  noise_var: 0.1
+  posterior_scale: 1.0
+  propensity_draws: 16            # Monte Carlo draws for the logged propensity
+
 model_portfolios:                 # target asset-class mix per risk profile (drift need)
   1: {cash: 0.40, bond: 0.45, equity: 0.05, multi: 0.10}
   2: {cash: 0.25, bond: 0.45, equity: 0.15, multi: 0.15}

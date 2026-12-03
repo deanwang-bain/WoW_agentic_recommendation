@@ -242,6 +242,13 @@ class ValueCfg(_Strict):
     expected_ticket_sgd: dict[str, float]
 
 
+class BanditCfg(_Strict):
+    warm_weight: float = 0.2      # weight of the P0-log evidence in the warm-start posterior
+    noise_var: float = 0.1        # observation noise of the linear arms
+    posterior_scale: float = 1.0  # >1 explores more
+    propensity_draws: int = 16    # Monte Carlo draws to estimate the logged propensity
+
+
 class PoliciesCfg(_Strict):
     logging_policy: LoggingPolicyCfg
     holdouts: HoldoutsCfg
@@ -250,6 +257,7 @@ class PoliciesCfg(_Strict):
     rules: RulesCfg
     ranker: RankerCfg
     value: ValueCfg
+    bandit: BanditCfg = BanditCfg()
     need_windows: dict[str, str]
     model_portfolios: dict[int, dict[str, float]]
     policies_to_compare: list[str]

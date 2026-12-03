@@ -19,17 +19,17 @@ checklist below updated. Ask before changing contracts, planted effects or the e
 - Accept: `uv run pytest` green, including `test_truth_isolation.py`.
 
 ### M1 Synthetic world, no treatments
-- [ ] Clients with latent traits per segment; observable attributes derived with noise.
-- [ ] Exposure taxonomy; product shelf with look-through weights and weekly note churn.
-- [ ] Market events, house-view changes, client events (maturities, inflows, quarter ends).
-- [ ] Holdings evolve with market moves; organic trades from latent affinity.
+- [x] Clients with latent traits per segment; observable attributes derived with noise.
+- [x] Exposure taxonomy; product shelf with look-through weights and weekly note churn.
+- [x] Market events, house-view changes, client events (maturities, inflows, quarter ends).
+- [x] Holdings evolve with market moves; organic trades from latent affinity.
 - Accept: `reports/m1_world.md` with distributions by segment, shelf churn, events per week.
 
 ### M2 Treatments and responses
-- [ ] Logging policy P0 with epsilon exploration; global and local holdouts; `logging_propensity`.
-- [ ] Sessions and utterances (template paraphrases per intent and segment style, with noise).
-- [ ] Response model implementing P1-P10 from `world.yaml`; RM channel with booking lag.
-- [ ] `decisions` and `outcomes` tables; truth tables with true CATE per decision.
+- [x] Logging policy P0 with epsilon exploration; global and local holdouts; `logging_propensity`.
+- [x] Sessions and utterances (template paraphrases per intent and segment style, with noise).
+- [x] Response model implementing P1-P10 from `world.yaml`; RM channel with booking lag.
+- [x] `decisions` and `outcomes` tables; truth tables with true CATE per decision.
 - Accept: `reports/m2_truth.md` shows each planted effect visible in the randomised arm.
 
 ### M3 Features, needs, segmentation

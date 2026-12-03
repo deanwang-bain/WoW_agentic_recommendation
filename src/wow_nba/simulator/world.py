@@ -482,7 +482,9 @@ class World:
         # 7. Sessions: organic, push-opened and pre-trade research; then conversation decisions.
         sess, texts = self.sessions(day, srnd, org, engaged_push, research, dec, ev_today, view)
         if len(sess):
-            cdec = run_conversation_mode(policy, sess, texts, view, cfg, prng, builder, self.global_holdout)
+            # Policies see observable session metadata only; the true stage stays in the simulator.
+            cdec = run_conversation_mode(policy, sess.drop(columns=["stage"]), texts, view, cfg, prng, builder,
+                                         self.global_holdout)
             if len(cdec):
                 stage = sess.set_index("session_id").loc[cdec["session_id"], "stage"].to_numpy()
                 self.respond(day, cdec, view, resp, rnd, avail, stage=stage)
@@ -680,7 +682,8 @@ class World:
                 self.out.add("session_labels", (sid, stage))
             topic = extract_exposure(texts, self.exposure_ids)
             rows.append({"session_id": sid, "client_idx": c, "stage": stage, "hour": hour,
-                         "topic_exposure": topic, "triggered_by": trig})
+                         "topic_exposure": topic, "triggered_by": trig, "client_id": self.client_ids[c],
+                         "channel": channel, "start": self.ts(day, hour), "n_turns": len(texts), "cta": cta})
             texts_all.append(texts)
         return pd.DataFrame(rows), texts_all
 

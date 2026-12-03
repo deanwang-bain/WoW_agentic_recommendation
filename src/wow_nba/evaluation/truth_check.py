@@ -236,14 +236,17 @@ def m2_report(cfg: Config) -> str:
 
     rmd = df[df["policy"] == "rm_discretion"]
     top = rmd["client_id"].nunique()
-    rm_rand = pol[(pol["action"] == "rm_handoff") & (pol["explored"] | (pol["holdout_flag"] == "local"))]
-    hold = pol[pol["arm"] == "holdout"]
-    naive = pd.concat([pol[pol["action"] == "rm_handoff"], rmd])
-    naive_d = naive["exposure_hit"].mean() - hold["exposure_hit"].mean()
-    rand_r = strat_diff(pd.concat([rm_rand, hold[hold["need"].isin(rm_rand["need"].unique())]]), ["need", "segment"])
-    rows.append(["P10 confounded history", "naive RM effect (all RM contacts vs holdout)", len(naive), naive_d,
-                 np.nan, naive["true_cate"].mean(), "biased up"])
-    rows.append(["P10 confounded history", "randomised RM effect (explored/local vs holdout)", *_fmt(rand_r), "unbiased"])
+    # Randomised: every P0 rm_handoff vs the holdout rows where P0 would have handed off. Both arms
+    # went through the same selection (greedy, explored, local), so only delivery differs.
+    rm_p0 = pol[pol["action"] == "rm_handoff"]
+    hold_rm = rm_p0[rm_p0["arm"] == "holdout"]
+    naive = pd.concat([rm_p0[rm_p0["arm"] == "delivered"], rmd])
+    naive_d = naive["exposure_hit"].mean() - hold_rm["exposure_hit"].mean()
+    rand_r = strat_diff(rm_p0, ["need", "segment"])
+    rows.append(["P10 confounded history", "naive RM effect (all RM contacts incl. RM discretion vs holdout)",
+                 len(naive), naive_d, np.nan, naive["true_cate"].mean(), "biased up"])
+    rows.append(["P10 confounded history", "randomised RM effect (P0 handoffs vs holdout handoffs)", *_fmt(rand_r),
+                 "unbiased"])
 
     summary = pd.DataFrame(rows, columns=["effect", "measure", "n", "measured", "ci95", "truth", "planted"])
     secs.append("## Summary\n" + table(summary))
@@ -475,3 +478,38 @@ def model_report(cfg: Config) -> str:
           f"wrapper log-loss {ll_model:.2f} (oracle {ll_true:.2f}); share-of-wallet MAE {mae:.2f} bands.")
     secs.insert(0, "**Headline:** " + hd)
     return str(write_report("truth_check.md", "Truth check: what the models recover", secs))
+
+
+def forward_truth(cfg: Config, runs: dict[str, str]) -> str:
+    """Why each policy lands where it does: the planted incremental effect of what it delivered.
+
+    Sums the true CATE of delivered decisions per 1,000 treated clients, split by the planted
+    effects that applied and by true segment. Observable results in `results.md` should line up
+    with these.
+    """
+    from wow_nba.decision.engine import in_holdout
+
+    clients = contracts.read("clients")
+    ids = clients["client_id"].to_numpy(str)
+    n_t = int((~in_holdout(ids, cfg.policies.holdouts.global_)).sum())
+    tot, by_eff, by_seg = [], [], []
+    for label, run in runs.items():
+        d = contracts.read("decisions", run, columns=["rec_id", "delivered", "mode", "action"])
+        te = _truth("truth_effects", run)
+        m = d.merge(te, on="rec_id")
+        m = m[m["delivered"] & (m["mode"] != "rm")]
+        tot.append({"policy": label, "true incr. hits /1k clients": 1000 * m["true_cate"].sum() / n_t,
+                    "mean true CATE per decision": m["true_cate"].mean(), "mean true p0 (sure-thing level)": m["p0"].mean(),
+                    "share to AD (true)": (m["segment"] == "AD").mean()})
+        eff = m.assign(effects=m["effects"].replace("", "none").str.split(",")).explode("effects")
+        g = eff.groupby("effects")["true_cate"].sum() * 1000 / n_t
+        by_eff.append(g.rename(label))
+        by_seg.append((m.groupby("segment", observed=True)["true_cate"].sum() * 1000 / n_t).rename(label))
+    e = pd.concat(by_eff, axis=1).fillna(0.0)
+    e = e[e.abs().max(axis=1) > 0.05]
+    sg = pd.concat(by_seg, axis=1).fillna(0.0).reindex(SEGMENTS)
+    return ("## Planted truth behind the results\nTrue incremental hits of each policy's delivered "
+            "decisions (sum of planted CATE), per 1,000 treated clients. Read with the observable table "
+            "above: the ranking should match.\n\n" + table(pd.DataFrame(tot), "{:.3f}")
+            + "\n\nBy planted effect that applied (a decision can carry several):\n\n"
+            + table(e, "{:.1f}", index=True) + "\n\nBy true segment:\n\n" + table(sg, "{:.1f}", index=True))
