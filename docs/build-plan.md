@@ -8,10 +8,11 @@ See `prompts/00-kickoff.md`.
 
 ## Milestones
 ### M0 Scaffold and contracts
-- [ ] `uv sync --extra dev` works; `uv run wow --help` lists commands
-- [ ] Pydantic loaders for every YAML in `configs/`
-- [ ] Pandera schemas for every table in design section 4, plus truth tables; validate on write
-- [ ] `tests/test_truth_isolation.py` green
+- [x] `uv sync --extra dev` works; `uv run wow --help` lists commands
+- [x] Pydantic loaders for every YAML in `configs/`
+- [x] Pandera schemas for every table in design section 4, plus truth tables; validate on write
+- [x] `tests/test_truth_isolation.py` green
+- Done: `reports/m0_scaffold.md`
 ### M1 World: customers, products, holdings
 - [ ] Customers with segment traits, tiers, consent, stated goals for 40%
 - [ ] Concern intensities (truth) and rule-measurable inputs (cash share, concentration, maturities…)
@@ -31,7 +32,7 @@ See `prompts/00-kickoff.md`.
 - [ ] Hold-out evaluation: hit rate and precision in top 3, pushed share; lift heatmap
 - Accept: E1, E2, E3 recovered
 ### M5 Step 4: rules and preference
-- [ ] Rule engine with reasons; L3 selection; type-preference model
+- [ ] Rule-based checks with reasons; L3 selection; type-preference model
 - Accept: zero breaches, identical replay, preference beats most popular; E4 recovered
 ### M6 Step 5: stage model
 - [ ] hmmlearn CategoricalHMM, Baum–Welch, rule anchors name states; forward filtering per customer

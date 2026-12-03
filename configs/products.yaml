@@ -44,18 +44,18 @@ l3:                          # SKUs; structured notes also launch weekly in the 
   - {id: gold_etf_glb,  l2: gold_etf,         name: Global gold ETF,                           house_preferred: true,  min_ticket: 1000}
   - {id: sdb_sgd,       l2: sd_bond_fund,     name: SGD short-duration bond fund,              house_preferred: true,  min_ticket: 1000}
   - {id: sdb_usd_ig,    l2: sd_bond_fund,     name: USD short-duration IG fund,                house_preferred: false, min_ticket: 1000}
-  - {id: bl_sgd_govt,   l2: bond_ladder,      name: SGD government bond ladder, 2–5 years,     house_preferred: true,  min_ticket: 100000}
-  - {id: bl_usd_ig,     l2: bond_ladder,      name: USD IG bond ladder, 2–5 years,             house_preferred: false, min_ticket: 200000}
+  - {id: bl_sgd_govt,   l2: bond_ladder,      name: "SGD government bond ladder, 2–5 years",     house_preferred: true,  min_ticket: 100000}
+  - {id: bl_usd_ig,     l2: bond_ladder,      name: "USD IG bond ladder, 2–5 years",             house_preferred: false, min_ticket: 200000}
   - {id: sb_usd_2029,   l2: single_bonds,     name: USD IG corporate bond 2029,                house_preferred: true,  min_ticket: 200000}
   - {id: geq_quality,   l2: global_eq_fund,   name: Global quality equity fund,                house_preferred: true,  min_ticket: 1000}
-  - {id: geq_index_etf, l2: global_eq_fund,   name: World index ETF,                           house_preferred: false, min_ticket: 1000}
+  - {id: geq_index_etf, l2: global_eq_fund,   name: World index ETF,                           house_preferred: false, min_ticket: 1000, type: etf}
   - {id: asia_div,      l2: asia_income_eq,   name: Asia dividend equity fund,                 house_preferred: true,  min_ticket: 1000}
   - {id: glb_income,    l2: income_multi,     name: Global income fund,                        house_preferred: true,  min_ticket: 1000}
   - {id: glb_balanced,  l2: balanced_fund,    name: Global balanced fund,                      house_preferred: true,  min_ticket: 1000}
   - {id: cpn_2y_glb,    l2: cp_note,          name: 2-year capital-protected note on global equities, house_preferred: true, min_ticket: 100000}
   - {id: ac_us_tech,    l2: autocall_note,    name: Autocallable on a US tech basket,          house_preferred: true,  min_ticket: 100000}
-  - {id: tl_20y,        l2: term_life,        name: Term life, 20 years,                       house_preferred: true,  min_ticket: 0}
-  - {id: rip_65,        l2: retirement_plan,  name: Retirement income plan, payouts from 65,   house_preferred: true,  min_ticket: 50000}
+  - {id: tl_20y,        l2: term_life,        name: "Term life, 20 years",                       house_preferred: true,  min_ticket: 0}
+  - {id: rip_65,        l2: retirement_plan,  name: "Retirement income plan, payouts from 65",   house_preferred: true,  min_ticket: 50000}
   - {id: wl_legacy,     l2: whole_life_legacy, name: Whole life legacy plan,                   house_preferred: true,  min_ticket: 100000}
   - {id: will_trust,    l2: estate_referral,  name: Will and trust referral,                   house_preferred: true,  min_ticket: 0}
   - {id: transfer_in,   l2: consolidation,    name: Transfer-in from other banks,              house_preferred: true,  min_ticket: 0}

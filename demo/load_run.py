@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 DEMO = Path(__file__).parent / "wow-goals-demo.html"
-BLOCK = re.compile(r'(<script type="application/json" id="run-data">)(.*?)(</script>)', re.S)
+BLOCK = re.compile(r'(<script type="application/json" id="run-data">)(.*?)(</script>)', re.DOTALL)
 NEEDED = {
     "meta": ["run_id", "seed", "generated_at", "counts"],
     "taxonomy": ["segments", "concerns", "stages", "l2"],

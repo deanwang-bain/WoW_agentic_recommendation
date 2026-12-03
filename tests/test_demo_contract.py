@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BLOCK = re.compile(r'<script type="application/json" id="run-data">(.*?)</script>', re.S)
+BLOCK = re.compile(r'<script type="application/json" id="run-data">(.*?)</script>', re.DOTALL)
 
 
 def _block(path: Path) -> dict:

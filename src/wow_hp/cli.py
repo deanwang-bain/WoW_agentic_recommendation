@@ -10,6 +10,27 @@ def _not_yet(milestone: str) -> None:
     raise typer.Exit(code=1)
 
 
+@app.command("validate-configs")
+def validate_configs() -> None:
+    """Load every file in configs/, check them against each other, and list the table contracts."""
+    from wow_hp.config import DISCLAIMER, load_config
+    from wow_hp.contracts import schemas
+
+    try:
+        cfg = load_config()
+    except ValueError as err:  # pydantic's ValidationError is a ValueError
+        typer.echo(f"Config check failed:\n{err}", err=True)
+        raise typer.Exit(code=1) from err
+    tx, pr = cfg.taxonomy, cfg.products
+    typer.echo(f"Configs OK. {DISCLAIMER}")
+    typer.echo(f"  taxonomy: {len(tx.goals)} goals, {len(tx.concerns)} concerns, {len(tx.segments)} segments, "
+               f"{len(tx.stages)} stages, {len(tx.events)} events")
+    typer.echo(f"  products: {len(pr.l1)} L1, {len(pr.l2)} L2, {len(pr.l3)} L3")
+    typer.echo(f"  world: {cfg.world.customers.n:,} customers, seed {cfg.world.seed}, "
+               f"planted effects {', '.join(cfg.world.planted_effects.ids())}")
+    typer.echo(f"  observable tables: {', '.join(schemas(cfg))}")
+
+
 @app.command("make-world")
 def make_world() -> None:
     """Simulate customers, shelf, holdings, take-up, events and decisions (M1–M2)."""
