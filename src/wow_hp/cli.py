@@ -32,9 +32,17 @@ def validate_configs() -> None:
 
 
 @app.command("make-world")
-def make_world() -> None:
-    """Simulate customers, shelf, holdings, take-up, events and decisions (M1–M2)."""
-    _not_yet("M1–M2")
+def make_world(
+    customers: int = typer.Option(0, help="Override world.yaml customers.n for a quick run (0 keeps the config)."),
+) -> None:
+    """Simulate customers, shelf and holdings (M1); take-up, events and decisions follow in M2."""
+    from wow_hp.config import load_config, with_overrides
+    from wow_hp.simulator.world import make_world as build
+
+    cfg = load_config()
+    if customers:
+        cfg = with_overrides(cfg, {"world.customers.n": customers})
+    build(cfg, log=typer.echo)
 
 
 @app.command()

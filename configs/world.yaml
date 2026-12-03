@@ -19,6 +19,9 @@ calendar:
 shelf:
   structured_note_launches_per_week: 6
   note_tenor_months: [3, 12]
+  note_l2_mix: {cp_note: 0.5, autocall_note: 0.5}       # added in M1: which L2 each launched note belongs to
+  tenor_months: {fd_ladder: [3, 12], dci: [1, 1], bond_ladder: [24, 60], single_bonds: [24, 60], cp_note: [24, 24],
+                 autocall_note: [3, 12]}              # added in M1: fixed-term products; [min, max] months
 
 # Behavioral segments: truth only. Observable behavior is generated from these with noise.
 segment_mix: {accumulator: 0.25, delegator: 0.20, planner: 0.20, preserver: 0.15, trader: 0.20}
@@ -66,3 +69,71 @@ planted_effects:
 latency:                           # simulated delays for step 6 measures
   trigger_to_message_minutes: {median: 4, p95: 14}
   reply_seconds: {median: 1.8, p95: 2.9}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Added in M1: how profiles, measurable concern inputs and portfolios are generated. World mechanics, not planted
+# effects. Truth-revealing like the segment traits above, so only simulator/ and the truth check read them.
+concern_noise_sd: 0.15             # per-customer noise on concern_means
+concern_floor: 0.15                # intensities below this are 0 ("0 below 0.15" above)
+
+population:
+  age: {accumulator: [38, 7], delegator: [57, 8], planner: [42, 6], preserver: [66, 7], trader: [34, 7]}   # [mean, sd]
+  age_range: [21, 90]
+  dependants: {accumulator: 0.8, delegator: 0.7, planner: 1.8, preserver: 0.4, trader: 0.3}               # Poisson mean
+  cka_passed: {accumulator: 0.55, delegator: 0.15, planner: 0.35, preserver: 0.10, trader: 0.90}
+  has_rm: {premier_private_client: 1.0, premier: 0.85, emerging_affluent: 0.25}
+  customers_per_rm: 120
+  tenure_years: [1, 25]                                  # uniform; customer_since is before the calendar start
+  aum_sgd: {premier_private_client: [4000000, 0.5], premier: [800000, 0.5], emerging_affluent: [200000, 0.4]}  # lognormal [median, sigma]
+  income_to_aum: [0.25, 0.4]                             # annual income = AUM x lognormal [median, sigma]
+  planned_cash_share: [0.10, 0.03]                       # [mean, sd]: the cash the customer means to hold
+  fact_find_months: 24                                   # fact-finds happen in the last 24 months; goals as at the end
+  new_dependant: {accumulator: 0.06, delegator: 0.02, planner: 0.15, preserver: 0.01, trader: 0.04}       # in the last 12 months
+  foreign_tuition: [0.02, 0.60]                          # P(payments in the last 12 months) = a + b x currency_mismatch
+  family_spend_goal_share: 0.20                          # family spend share above this implies a protection goal (E5)
+  pension_age: 50                                        # age_over_50_no_pension: older than this, no retirement plan held
+
+measurement:                       # measurable inputs respond to true concern intensity c as a + b x c, plus noise
+  idle_cash:          {coef: [0.0, 0.25], noise_sd: 0.02}     # cash share above plan
+  concentration:      {coef: [0.10, 0.50], noise_sd: 0.04}    # share of investments in one market position (c > 0)
+  risk_above_profile: {coef: [-0.3, 2.5], noise_sd: 0.40}     # portfolio risk minus risk profile
+  income_shortfall:   {coef: [-0.01, 0.04], noise_sd: 0.005}  # income need minus portfolio yield
+  maturity_coming:    {coef: [0.0, 0.50], noise_sd: 0.05}     # added to the mix's own fixed-term share
+  protection_short:   {coef: [6.0, -6.0], noise_sd: 0.80}     # sum assured / annual income
+  legacy_unplanned:   {coef: [0.30, 0.65], noise_sd: 0.0}     # P(no nominee or trust)
+  retirement_short:   {coef: [0.45, -0.40], noise_sd: 0.0}    # P(holds a retirement income plan), age 35 and over
+
+portfolio:
+  positions: [8, 12]               # products a customer starts with, before minimum tickets cut the list
+  dirichlet_alpha: 6.0             # evenness of the starting weights
+  retirement_plan_share: 0.10      # value of a retirement income plan, as a share of AUM
+  l1_mix:                          # starting mix across L1 asset classes
+    accumulator: {deposits: 0.10, fx: 0.05, metals: 0.10, bonds: 0.15, equities: 0.35, multi_asset: 0.15, structured: 0.10}
+    delegator:   {deposits: 0.25, fx: 0.05, metals: 0.05, bonds: 0.30, equities: 0.05, multi_asset: 0.20, structured: 0.10}
+    planner:     {deposits: 0.15, fx: 0.15, metals: 0.05, bonds: 0.20, equities: 0.20, multi_asset: 0.20, structured: 0.05}
+    preserver:   {deposits: 0.35, fx: 0.05, metals: 0.10, bonds: 0.30, equities: 0.05, multi_asset: 0.10, structured: 0.05}
+    trader:      {deposits: 0.05, fx: 0.10, metals: 0.10, bonds: 0.05, equities: 0.40, multi_asset: 0.05, structured: 0.25}
+  rollover: 0.60                   # share of maturities rolled into the same product (no WoW contact in M1);
+                                   # the rest is paid to cash and reinvested towards the customer's target mix
+  redeploy_monthly: [0.05, 0.50]   # P(invest cash above plan this month) = a + b x self_direction
+  redeploy_min_share: 0.02         # ignore cash above plan smaller than this share of AUM
+  trade_size_share: 0.005          # one trade moves this share of tradable investments
+  trade_redraws: 3                 # redraws when both legs of a trade pick the same position
+  tradable_types: [etf, fund, bond]
+  concentration_excludes: [deposit, insurance]   # max_exposure_share: largest market position or theme / AUM
+
+market:
+  monthly_return:                  # [mean, sd] per L1, one seeded path shared by all customers
+    deposits: [0.0025, 0.0]
+    fx: [0.0005, 0.008]
+    metals: [0.004, 0.040]
+    bonds: [0.003, 0.012]
+    equities: [0.007, 0.045]
+    multi_asset: [0.005, 0.025]
+    structured: [0.004, 0.020]
+    insurance: [0.003, 0.0]
+  income_yield: {fd_ladder: 0.030, mca: 0.010, dci: 0.060, gold_account: 0.0, gold_etf: 0.0, sd_bond_fund: 0.035,
+                 bond_ladder: 0.040, single_bonds: 0.045, global_eq_fund: 0.015, asia_income_eq: 0.045, income_multi: 0.050,
+                 balanced_fund: 0.025, cp_note: 0.020, autocall_note: 0.080, retirement_plan: 0.030}
+  cash_yield: 0.005
+  drawdown_threshold: 0.10         # E8: an equity drawdown beyond this can make anxiety-prone customers anxious (from M2)

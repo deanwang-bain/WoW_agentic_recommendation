@@ -14,9 +14,9 @@ See `prompts/00-kickoff.md`.
 - [x] `tests/test_truth_isolation.py` green
 - Done: `reports/m0_scaffold.md`
 ### M1 World: customers, products, holdings
-- [ ] Customers with segment traits, tiers, consent, stated goals for 40%
-- [ ] Concern intensities (truth) and rule-measurable inputs (cash share, concentration, maturities…)
-- [ ] L1/L2/L3 shelf with weekly note launches; holdings and transactions over 3 years
+- [x] Customers with segment traits, tiers, consent, stated goals for 40%
+- [x] Concern intensities (truth) and rule-measurable inputs (cash share, concentration, maturities…)
+- [x] L1/L2/L3 shelf with weekly note launches; holdings and transactions over 3 years
 - Accept: `reports/m1_world.md` with distributions by segment
 ### M2 World: take-up, outcomes, events, decisions
 - [ ] Take-up from true fit (E1, E2), push bias (E3), type preference (E4); resolved and held-90d outcomes
