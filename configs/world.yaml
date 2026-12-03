@@ -1,0 +1,53 @@
+# Synthetic world for the WoW NBA mock-up. All values illustrative.
+seed: 20261202
+
+clients:
+  n: 20000
+  beta_subsample: 50              # mirrors the WoW beta size for small-sample checks
+  tiers: {premier_private: 0.15, premier: 0.55, emerging_affluent: 0.30}
+  segment_mix: {AD: 0.20, VA: 0.30, BD: 0.30, PR: 0.20}   # truth only
+
+calendar:
+  start: 2025-12-01
+  history_weeks: 52
+  forward_weeks: 12
+  tick: day
+
+# Per segment: [mean, sd]. Truth only; observable behaviour is generated from these with noise.
+latent_traits:
+  self_direction:          {AD: [0.85, 0.08], VA: [0.60, 0.10], BD: [0.15, 0.08], PR: [0.25, 0.10]}
+  risk_appetite:           {AD: [4.1, 0.5],   VA: [3.2, 0.6],   BD: [3.0, 0.6],   PR: [1.6, 0.4]}
+  digital_affinity:        {AD: [0.85, 0.10], VA: [0.70, 0.12], BD: [0.30, 0.12], PR: [0.40, 0.15]}
+  anxiety_baseline:        {AD: [0.10, 0.05], VA: [0.30, 0.08], BD: [0.35, 0.10], PR: [0.40, 0.10]}
+  held_away_share:         {AD: [0.45, 0.20], VA: [0.35, 0.20], BD: [0.30, 0.20], PR: [0.50, 0.20]}
+  yield_enhancement_taste: {AD: [0.40, 0.20], VA: [0.30, 0.20], BD: [0.20, 0.15], PR: [0.50, 0.20]}
+
+shelf:
+  live_products_target: 250
+  structured_note_launches_per_week: 6
+  note_tenor_months: [3, 12]
+
+market:
+  events_per_week: {price_move: 8, house_view_change: 0.5, rate_move: 0.5, news: 15}
+  drawdown_anxiety_threshold: 0.03     # portfolio drop that can tip a client into anxiety
+
+# Named effects the models should recover. See docs/design.md section 4.3.
+planted_effects:
+  P1_sure_things:            {segment: AD, base_hit_lift: 0.25, idea_uplift: 0.00}
+  P2_persuadable_validators: {segment: VA, trigger: house_view_change_on_holding, action: explain,
+                              uplift: 0.12, idea_without_explain_uplift: 0.04}
+  P3_delegators_via_rm:      {segment: BD, idea_uplift: 0.01, rm_handoff_uplift: 0.15,
+                              rm_booking_lag_days: [2, 14]}
+  P4_maturity_timing:        {segment: PR, base_reinvest_no_contact: 0.35,
+                              push_25_35d_uplift: 0.20, push_under_7d_uplift: 0.03}
+  P5_anxiety_backfire:       {state: anxious, idea_engagement_uplift: -0.05,
+                              early_redemption_uplift: 0.10, complaint_uplift: 0.02,
+                              explain_or_rm_uplift: 0.06}
+  P6_split_wallet:           {action: link_accounts, uplift_per_held_away_share: 0.20,
+                              consolidation_window_days: 60}
+  P7_wrapper_taste:          {yield_wrappers: [structured_note, dci],
+                              other_wrappers: [unit_trust, etf, bond, listed_stock]}
+  P8_fatigue:                {free_pushes_per_week: 2, response_decay_per_extra_push: 0.15,
+                              opt_out_per_extra_push: 0.01}
+  P9_house_view_tilt:        {overweight: 0.03, underweight: -0.03}
+  P10_confounded_history:    {rm_targets_top_wealth_decile: true, extra_contact_prob: 0.30}

@@ -1,0 +1,47 @@
+# Exposure taxonomy: the level ML ranks at. Illustrative; replace with the bank's house-view structure.
+# risk: 1 (lowest) to 5. wrappers: shelf wrappers that can deliver the exposure.
+exposures:
+  - {id: cash_sgd,             asset_class: cash,      region: SG,     currency: SGD, risk: 1, wrappers: [deposit]}
+  - {id: cash_usd,             asset_class: cash,      region: US,     currency: USD, risk: 1, wrappers: [deposit]}
+  - {id: fx_usd,               asset_class: fx,        region: US,     currency: USD, risk: 3, wrappers: [deposit, dci]}
+  - {id: fx_eur,               asset_class: fx,        region: EU,     currency: EUR, risk: 3, wrappers: [deposit, dci]}
+  - {id: fx_jpy,               asset_class: fx,        region: JP,     currency: JPY, risk: 3, wrappers: [deposit, dci]}
+  - {id: fx_aud,               asset_class: fx,        region: AU,     currency: AUD, risk: 3, wrappers: [deposit, dci]}
+  - {id: fx_cnh,               asset_class: fx,        region: CN,     currency: CNH, risk: 3, wrappers: [deposit, dci]}
+  - {id: bond_sgd_govt_short,  asset_class: bond,      region: SG,     currency: SGD, risk: 1, duration: short, credit: govt, wrappers: [bond, unit_trust]}
+  - {id: bond_usd_govt_short,  asset_class: bond,      region: US,     currency: USD, risk: 2, duration: short, credit: govt, wrappers: [bond, etf]}
+  - {id: bond_usd_govt_long,   asset_class: bond,      region: US,     currency: USD, risk: 3, duration: long,  credit: govt, wrappers: [bond, etf]}
+  - {id: bond_usd_ig_short,    asset_class: bond,      region: US,     currency: USD, risk: 2, duration: short, credit: ig,   wrappers: [bond, unit_trust, etf]}
+  - {id: bond_usd_ig_long,     asset_class: bond,      region: US,     currency: USD, risk: 3, duration: long,  credit: ig,   wrappers: [bond, unit_trust]}
+  - {id: bond_asia_ig,         asset_class: bond,      region: ASIA,   currency: USD, risk: 3, duration: mid,   credit: ig,   wrappers: [bond, unit_trust]}
+  - {id: bond_asia_hy,         asset_class: bond,      region: ASIA,   currency: USD, risk: 4, duration: mid,   credit: hy,   wrappers: [bond, unit_trust]}
+  - {id: bond_em_local,        asset_class: bond,      region: EM,     currency: LCL, risk: 4, duration: mid,   credit: mixed, wrappers: [unit_trust]}
+  - {id: eq_sg,                asset_class: equity,    region: SG,     currency: SGD, risk: 3, style: core,    wrappers: [listed_stock, etf, structured_note]}
+  - {id: eq_sg_reits,          asset_class: equity,    region: SG,     currency: SGD, risk: 3, style: income,  wrappers: [listed_stock, etf, unit_trust]}
+  - {id: eq_us_large,          asset_class: equity,    region: US,     currency: USD, risk: 3, style: core,    wrappers: [listed_stock, etf, unit_trust, structured_note]}
+  - {id: eq_us_tech_quality,   asset_class: equity,    region: US,     currency: USD, risk: 4, style: growth,  wrappers: [listed_stock, etf, unit_trust, structured_note]}
+  - {id: eq_europe,            asset_class: equity,    region: EU,     currency: EUR, risk: 4, style: core,    wrappers: [etf, unit_trust]}
+  - {id: eq_japan,             asset_class: equity,    region: JP,     currency: JPY, risk: 4, style: core,    wrappers: [etf, unit_trust]}
+  - {id: eq_china_hk,          asset_class: equity,    region: CN,     currency: HKD, risk: 5, style: core,    wrappers: [listed_stock, etf, unit_trust, structured_note]}
+  - {id: eq_india,             asset_class: equity,    region: IN,     currency: INR, risk: 5, style: growth,  wrappers: [etf, unit_trust]}
+  - {id: eq_asia_income,       asset_class: equity,    region: ASIA,   currency: USD, risk: 3, style: income,  wrappers: [unit_trust]}
+  - {id: cmdty_gold,           asset_class: commodity, region: GLOBAL, currency: USD, risk: 3, wrappers: [metal_account, etf, structured_note]}
+  - {id: cmdty_energy,         asset_class: commodity, region: GLOBAL, currency: USD, risk: 5, wrappers: [etf, structured_note]}
+  - {id: multi_income,         asset_class: multi,     region: GLOBAL, currency: USD, risk: 2, style: income,  wrappers: [unit_trust]}
+  - {id: multi_balanced,       asset_class: multi,     region: GLOBAL, currency: USD, risk: 3, style: core,    wrappers: [unit_trust]}
+  - {id: alt_private_credit,   asset_class: alternative, region: GLOBAL, currency: USD, risk: 4, wrappers: [unit_trust]}
+
+wrappers:
+  deposit:         {requires_cka: false, margin_bps: 40}
+  bond:            {requires_cka: false, margin_bps: 60}
+  unit_trust:      {requires_cka: false, margin_bps: 150}
+  etf:             {requires_cka: false, margin_bps: 30}
+  listed_stock:    {requires_cka: false, margin_bps: 25}
+  structured_note: {requires_cka: true,  margin_bps: 200}
+  dci:             {requires_cka: true,  margin_bps: 120}
+  metal_account:   {requires_cka: false, margin_bps: 50}
+
+needs: [allocation_drift, concentration, idle_cash, maturity, event_exposure,
+        house_view_change_on_holding, goal_gap, held_away_gap]
+
+actions: [explain, show_impact, idea, reinvest, rm_handoff, hold_for_brief, link_accounts, execute]

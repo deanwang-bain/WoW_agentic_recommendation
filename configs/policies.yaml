@@ -1,0 +1,32 @@
+# Decision and measurement settings. All values illustrative.
+logging_policy:
+  name: P0_wow_today_proxy        # rank ideas by risk profile + house view, as WoW does today
+  epsilon: 0.20                   # random exploration over eligible actions, logged with propensities
+
+holdouts:
+  global: 0.10                    # no proactive pushes; generic house-view answers in conversation
+  local: 0.10                     # per action family; receives the next-best alternative
+
+windows_days:
+  event: 7
+  idle_cash: 30
+  maturity: 30
+  allocation: 90
+  quality: 90
+  rm_attribution: 14
+
+pushes:
+  materiality_threshold: {AD: 0.010, VA: 0.008, BD: 0.025, PR: 0.010}   # portfolio impact needed to push
+  max_per_week: 2
+  quiet_hours: ["22:00", "08:00"]
+
+rules:
+  cooling_off_anxiety: 0.70       # no ideas or trades above this anxiety score
+  concentration_limit: 0.20       # max single-exposure weight after a trade
+  link_accounts_requires_consent: true
+
+ranker:
+  candidates_per_client: 10       # overnight shortlist size
+  recommend_from_stage: Consider  # no product-level recommendation before this stage
+
+policies_to_compare: [P0_wow_today_proxy, P1_propensity, P2_uplift_rules, P3_bandit]

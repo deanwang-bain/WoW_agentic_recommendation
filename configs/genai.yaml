@@ -1,0 +1,5 @@
+# GenAI is optional. With enabled: false, deterministic fallbacks run and no API calls are made.
+enabled: false
+understand_model: claude-haiku-5-5   # intent and sentiment extraction
+speak_model: claude-sonnet-5-5       # message phrasing
+cache_dir: data/genai_cache          # cache every response so runs stay reproducible
