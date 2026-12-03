@@ -89,15 +89,28 @@ def test_segment_ids_must_match_everywhere(tmp_root: Path) -> None:
 
 
 def test_parse_target() -> None:
-    assert parse_target(0.35) == (0.35, "value")
-    assert parse_target("+2 pts or better") == (pytest.approx(0.02), "points_vs_baseline")
-    assert parse_target("+15 pts") == (pytest.approx(0.15), "points_vs_baseline")
-    with pytest.raises(ValueError):
-        parse_target("better than before")
+    assert parse_target(">= 0.35") == (">=", 0.35, False)
+    assert parse_target("<= 15") == ("<=", 15.0, False)
+    assert parse_target("== 0").met(0) and not parse_target("== 0").met(1)
+    spec = parse_target("+2 pts or better")
+    assert spec.op == ">=" and spec.value == pytest.approx(0.02) and spec.vs_baseline
+    assert parse_target("+15 pts").value == pytest.approx(0.15)
+    for bad in ("better than before", "0.35"):
+        with pytest.raises(ValueError):
+            parse_target(bad)
 
 
-def test_every_text_target_is_readable(cfg: Config) -> None:
+def test_every_target_states_its_direction(cfg: Config) -> None:
+    """A bare number is ambiguous (precision_min is a minimum, trigger_to_message_p95_min is in minutes)."""
     m = cfg.models
-    for targets in (m.who.targets, m.matters.targets, m.interest.targets, m.product.targets, m.action.targets):
-        for value in targets.values():
-            parse_target(value)
+    for targets in (m.who.targets, m.who.sim_only, m.matters.targets, m.interest.targets, m.product.targets,
+                    m.action.targets):
+        for text in targets.values():
+            assert parse_target(text).op in (">=", "<=", "==")
+    assert parse_target(m.action.targets["trigger_to_message_p95_min"]).op == "<="
+
+
+def test_target_without_direction_fails(tmp_root: Path) -> None:
+    path = _broken(tmp_root, "models", lambda d: d["who"]["targets"].update(silhouette=0.35))
+    with pytest.raises(ValueError, match="silhouette"):  # a bare number is not text with a direction
+        load_config(path)

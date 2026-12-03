@@ -13,10 +13,10 @@ import re
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal, NamedTuple
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 DISCLAIMER = "Illustrative, synthetic data."
 CONFIG_FILES = ("taxonomy", "products", "world", "policies", "models", "genai")
@@ -422,8 +422,39 @@ class Policies(_Strict):
 
 
 # ------------------------------------------------------------------ models.yaml
-# Targets stay as written: numbers, or text such as "+2 pts or better". `parse_target` reads both.
-Target = float | str
+class TargetSpec(NamedTuple):
+    """A target read from models.yaml. vs_baseline: the value is a lift in points over the named baseline."""
+
+    op: Literal[">=", "<=", "=="]
+    value: float
+    vs_baseline: bool
+
+    def met(self, measured: float) -> bool:
+        if self.op == ">=":
+            return measured >= self.value
+        if self.op == "<=":
+            return measured <= self.value
+        return abs(measured - self.value) < _TOL
+
+
+def parse_target(text: str) -> TargetSpec:
+    """Read ">= 0.35", "<= 15", "== 0" or "+2 pts or better". Every target states its direction."""
+    m = re.fullmatch(r"\s*(>=|<=|==)\s*([+-]?\d+(?:\.\d+)?)\s*", text)
+    if m:
+        return TargetSpec(m.group(1), float(m.group(2)), False)  # type: ignore[arg-type]
+    m = re.fullmatch(r"\s*\+(\d+(?:\.\d+)?)\s*pts?(?:\s+or better)?\s*", text)
+    if m:
+        return TargetSpec(">=", float(m.group(1)) / 100, True)
+    raise ValueError(f"cannot read target {text!r}")
+
+
+def _targets(v: dict[str, str]) -> dict[str, str]:
+    for text in v.values():
+        parse_target(text)
+    return v
+
+
+Targets = Annotated[dict[str, str], AfterValidator(_targets)]  # checked at load time
 
 
 class WhoCfg(_Strict):
@@ -431,15 +462,15 @@ class WhoCfg(_Strict):
     k: int = Field(ge=2)
     features: list[str]
     window_days: int = Field(gt=0)
-    targets: dict[str, Target]
-    sim_only: dict[str, Target]
+    targets: Targets
+    sim_only: Targets
 
 
 class MattersCfg(_Strict):
     model: str
     labels: str
     text_features: str
-    targets: dict[str, Target]
+    targets: Targets
 
 
 class InterestCfg(_Strict):
@@ -448,12 +479,12 @@ class InterestCfg(_Strict):
     later: str
     baselines: list[str]
     holdout_share: float = Field(gt=0, lt=1)
-    targets: dict[str, Target]
+    targets: Targets
 
 
 class ProductCfg(_Strict):
     preference_model: str
-    targets: dict[str, Target]
+    targets: Targets
 
 
 class WhenCfg(_Strict):
@@ -467,7 +498,7 @@ class ActionCfg(_Strict):
     wording: str
     push_decision: str
     checks: list[str]
-    targets: dict[str, Target]
+    targets: Targets
 
 
 class Models(_Strict):
@@ -477,16 +508,6 @@ class Models(_Strict):
     product: ProductCfg
     when: WhenCfg
     action: ActionCfg
-
-
-def parse_target(value: Target) -> tuple[float, str]:
-    """Return (number, kind). kind is "value" for a plain number, "points_vs_baseline" for "+N pts ..."."""
-    if isinstance(value, (int, float)):
-        return float(value), "value"
-    m = re.fullmatch(r"\s*([+-]?\d+(?:\.\d+)?)\s*pts?\b.*", value)
-    if not m:
-        raise ValueError(f"cannot read target {value!r}")
-    return float(m.group(1)) / 100, "points_vs_baseline"
 
 
 # ------------------------------------------------------------------ genai.yaml
