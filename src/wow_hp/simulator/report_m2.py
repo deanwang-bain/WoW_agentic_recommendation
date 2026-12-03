@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from wow_hp.config import DISCLAIMER, repo_root
-from wow_hp.simulator.report import table
+from wow_hp.simulator.report import _rule_check, table
 from wow_hp.simulator.stages import stationary, transition_matrix
 from wow_hp.simulator.streams import month_ends
 
@@ -292,10 +292,41 @@ def truth_report(world) -> Path:
     add("## Choices made in M2")
     for line in _choices(cfg):
         add(line)
+    _open_items(world, add)
     path = repo_root() / "reports" / "m2_truth.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
+
+
+def _open_items(world, add) -> None:
+    """What M2 did to the measurable inputs the rules read, for decisions before M3."""
+    cfg, h, p = world.cfg, world.history, world.people
+    cr = h.concerns_rule
+    ff = cr[cr["planned_cash_share"].notna()]
+    last = ff[ff["as_of"] == ff["as_of"].max()].set_index("customer_id")
+    idle = world.intensity["idle_cash"].reindex(last.index).to_numpy() > 0
+    above = (last["cash_share"] - last["planned_cash_share"]).to_numpy()
+    target = p.set_index("customer_id")["cash_target_share"].reindex(last.index).to_numpy()
+    planned = last["planned_cash_share"].to_numpy()
+    chk = _rule_check(world, cr["as_of"].max())
+    t = h.takeup
+    cover = t["l2"].isin([x.id for x in cfg.products.l2 if "protection_short" in x.expert]).sum()
+    add("\n## Open items for M3")
+    add(f"1. **Idle cash drains.** At the end, customers with a fact-find and a true idle-cash concern hold a median "
+        f"{np.median(above[idle]):+.3f} of AUM in cash above plan (planted target {np.median((target - planned)[idle]):+.3f}); "
+        f"others {np.median(above[~idle]):+.3f}. Take-ups are paid from cash and nothing refills it, so the rule "
+        f"(`cash_share - planned_cash_share > 0.05`) catches {chk.loc['idle_cash', 'recall']:.1%} of true cases. "
+        "Proposal: a monthly top-up from income towards each customer's cash target (a new world.yaml setting). "
+        "Not changed without approval.")
+    add(f"2. **Take-ups close measurable gaps, the truth does not move.** {cover:,} protection take-ups added cover "
+        "and estate referrals recorded nominations, so the protection and legacy rules fire less by the end "
+        f"(recall {chk.loc['protection_short', 'recall']:.1%} and {chk.loc['legacy_unplanned', 'recall']:.1%}), "
+        "while `truth_concerns` is fixed at the start of the history. Proposal: add `truth_concerns` rows over "
+        "time (the contract has `as_of`) when a resolved take-up lowers a concern, so M3 compares like with like. "
+        "Not changed without approval: it changes what the truth table means.")
+    add("3. **Sample sizes for M7.** Exploration gives about 250 maturity reminders per lead band and a few hundred "
+        "customer-weeks above three pushes: enough to see E7 and E10, noisy for fine-grained curves.")
 
 
 def _choices(cfg) -> list[str]:
