@@ -50,10 +50,10 @@ checklist below updated. Ask before changing contracts, planted effects or the e
 - Accept: `reports/truth_check.md` covers all models.
 
 ### M6 Decision engine
-- [ ] Ranker: expected incremental value = uplift x value x fit.
-- [ ] Rules gate (suitability, CKA, concentration, cooling-off, consent, fatigue) with reasons.
-- [ ] Exposure to product mapping (eligible, live, house-preferred first).
-- [ ] Batch, event and conversation modes; snapshots with `rec_id` and hash.
+- [x] Ranker: expected incremental value = uplift x value x fit.
+- [x] Rules gate (suitability, CKA, concentration, cooling-off, consent, fatigue) with reasons.
+- [x] Exposure to product mapping (eligible, live, house-preferred first).
+- [x] Batch, event and conversation modes; snapshots with `rec_id` and hash.
 
 ### M7 Measurement and policy comparison
 - [ ] Hit ladder with configured windows; attribution with and without `rec_id`.

@@ -26,7 +26,7 @@ def table(df: pd.DataFrame, floatfmt: str = "{:.3f}", index: bool = False) -> st
         cells = []
         for v in row:
             if isinstance(v, float | np.floating):
-                cells.append("" if np.isnan(v) else floatfmt.format(v))
+                cells.append("" if np.isnan(v) else f"{v:,.0f}" if abs(v) >= 1000 else floatfmt.format(v))
             else:
                 cells.append(str(v))
         lines.append("| " + " | ".join(cells) + " |")

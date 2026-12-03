@@ -96,6 +96,7 @@ class Outputs:
         return pd.concat(parts, ignore_index=True)
 
 
+LIQUID_WRAPPERS = {"unit_trust", "etf", "listed_stock", "metal_account", "bond"}
 TXN_COLS = ["txn_id", "client_id", "product_id", "side", "amount_sgd", "channel", "ts", "rec_id"]
 TT_COLS = ["txn_id", "cause", "cause_rec_id"]
 CE_COLS = ["event_id", "client_id", "type", "amount_sgd", "ts", "known_ts", "product_id"]
@@ -300,8 +301,11 @@ class World:
         p = self.choose_product(rnd, c, j, avail)
         if p < 0:
             return -1
-        amount = max(amount, float(self.shelf.min_ticket[p]))
-        self.cash[c] = max(0.0, self.cash[c] - amount)  # shortfall funded from outside the bank
+        min_ticket = float(self.shelf.min_ticket[p])
+        amount = max(amount, min_ticket)
+        if amount > self.cash[c]:
+            amount = self._fund_switch(day, c, j, amount, min_ticket, channel)
+        self.cash[c] = max(0.0, self.cash[c] - amount)  # below the minimum ticket: a small top-up
         mat = self._lot_maturity(p, day)
         k = self.book.add(c, p, amount / self.prices[day, p], day, mat)
         frag = self.fragile.get((c, j))
@@ -314,6 +318,36 @@ class World:
         if rnd.random() < early_p:
             self.queue[day + rnd.randint(10, 80)].append(("sell_lot", k, "early_redemption"))
         return p
+
+    def _fund_switch(self, day: int, c: int, j: int, amount: float, min_ticket: float, channel: str) -> float:
+        """Size a buy that exceeds cash to what the client can fund, switching out of older holdings.
+
+        Buys are sized as a share of AUM, and AUM includes illiquid holdings, so without this the
+        shortfall would be new money and frequent traders would compound without bound. The buy is
+        capped at cash plus older liquid holdings (never below the minimum ticket) and the gap is
+        sold oldest first. Lots bought in the last 90 days and lots in the exposure being bought
+        are left alone, so a switch never looks like an early redemption or nets out the buy.
+        No random draws: the seeded streams, and so the analytic p0, are unchanged.
+        """
+        wr, px = self.shelf.wrappers, self.prices[day]
+        lots = sorted(
+            (k for k in self.book.by_client.get(c, ())
+             if wr[self.shelf.wrapper_idx[self.book.product[k]]] in LIQUID_WRAPPERS
+             and self.shelf.primary_idx[self.book.product[k]] != j and day - self.book.buy_day[k] >= 90),
+            key=lambda k: (self.book.buy_day[k], k),
+        )
+        values = [self.book.units[k] * px[self.book.product[k]] for k in lots]
+        amount = min(amount, max(self.cash[c] + sum(values), min_ticket))
+        short = amount - self.cash[c]
+        for k, value in zip(lots, values, strict=True):
+            if short <= 1.0:
+                break
+            if value <= 0:
+                continue
+            frac = min(1.0, short / value)
+            self.sell_lot(day, k, frac, channel, "organic")  # the client's own switch
+            short -= value * frac
+        return amount
 
     def sell_lot(self, day: int, k: int, frac: float, channel: str, cause: str) -> None:
         if not self.book.active[k]:
@@ -567,6 +601,13 @@ class World:
             "stage": stage_col,
         }))
 
+        # Ghost pushes: a global-holdout client's would-have push counts towards the weekly push
+        # counter, so the fatigue rule thins both arms' decision streams alike and the holdout's
+        # would-have decisions stay comparable with the delivered ones. Behaviour (P8) only ever
+        # responds to delivered pushes.
+        ghost = (dec["holdout_flag"].to_numpy(str) == "global") & np.isin(action, list(PUSH_ACTIONS)) & (mode == "event")
+        for i in np.flatnonzero(ghost):
+            self.push_days[int(c[i])].append(day)
         u_eng, u_ind, u_int, u_opt, u_cmp = (resp.random(n) for _ in range(5))
         engaged_push: list[int] = []
         held_away = self.pop.total_wealth * self.pop.traits["held_away_share"]

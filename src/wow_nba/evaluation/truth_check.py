@@ -507,9 +507,38 @@ def forward_truth(cfg: Config, runs: dict[str, str]) -> str:
         by_seg.append((m.groupby("segment", observed=True)["true_cate"].sum() * 1000 / n_t).rename(label))
     e = pd.concat(by_eff, axis=1).fillna(0.0)
     e = e[e.abs().max(axis=1) > 0.05]
+    names = {k.split("_")[0]: k.split("_", 1)[1].replace("_", " ") for k in cfg.world.planted_effects}
+    names["moment"] = "moment (stage) uplift"
+    e.index = [f"{i} {names[i]}" if i in names and i != "moment" else names.get(i, i) for i in e.index]
+    e.index.name = "planted effect"
     sg = pd.concat(by_seg, axis=1).fillna(0.0).reindex(SEGMENTS)
+    why = _why(pd.DataFrame(tot).set_index("policy"), e, sg)
     return ("## Planted truth behind the results\nTrue incremental hits of each policy's delivered "
-            "decisions (sum of planted CATE), per 1,000 treated clients. Read with the observable table "
-            "above: the ranking should match.\n\n" + table(pd.DataFrame(tot), "{:.3f}")
+            "decisions (sum of planted CATE), per 1,000 treated clients. The observable estimates above "
+            "should fall within their CIs of these; they run somewhat lower because the planted CATE of "
+            "a decision ignores spill-overs between decisions (a buy funded by switching out of another "
+            "recommended exposure; sessions that a push opened, whose recommendations have no holdout "
+            "counterpart). The more a policy contacts, the larger that gap.\n\n"
+            + table(pd.DataFrame(tot), "{:.3f}") + ("\n\n" + why if why else "")
             + "\n\nBy planted effect that applied (a decision can carry several):\n\n"
             + table(e, "{:.1f}", index=True) + "\n\nBy true segment:\n\n" + table(sg, "{:.1f}", index=True))
+
+
+def _why(tot: pd.DataFrame, eff: pd.DataFrame, seg: pd.DataFrame, base: str = "P0_wow_today_proxy") -> str:
+    """One line per policy: where its true incremental hits differ most from WoW today."""
+    if base not in tot.index:
+        return ""
+    lines = ["Why, against WoW today (P0): the planted effects and true segments with the largest "
+             "differences in true incremental hits per 1,000 clients."]
+    for pol in tot.index.drop(base):
+        de = (eff[pol] - eff[base]).drop("none", errors="ignore").sort_values()
+        de.index = [f"effect {k}" for k in de.index]
+        ds = (seg[pol] - seg[base]).sort_values()
+        parts = [f"{k} {v:+.0f}" for k, v in list(de.items())[-2:][::-1] if v > 1]
+        parts += [f"{k} {v:+.0f}" for k, v in list(de.items())[:1] if v < -1]
+        segs = [f"{k} {v:+.0f}" for k, v in list(ds.items())[-1:] if v > 1]
+        segs += [f"{k} {v:+.0f}" for k, v in list(ds.items())[:1] if v < -1]
+        diff = tot.loc[pol, "true incr. hits /1k clients"] - tot.loc[base, "true incr. hits /1k clients"]
+        lines.append(f"- **{pol}** ({diff:+.0f} per 1k): {', '.join(parts) or 'similar effects'}; "
+                     f"by true segment {', '.join(segs) or 'similar'}.")
+    return "\n".join(lines)

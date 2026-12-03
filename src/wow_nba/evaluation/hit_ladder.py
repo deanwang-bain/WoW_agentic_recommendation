@@ -100,7 +100,7 @@ def compute_outcomes(
     ce = client_events[client_events["type"].isin(["complaint", "opt_out"])][["client_id", "type", "ts"]]
     comp = _event_within(d, ce[ce["type"] == "complaint"], w["quality"])
     opt = _event_within(d, ce[ce["type"] == "opt_out"], 7) & (d["mode"].to_numpy(str) == "event")
-    early = _early_redemption(d, t, L, w["quality"])
+    early = _early_redemption(d, t, L, w["quality"], out["pos"].to_numpy(float))
     quality = np.where(hit, ~comp & ~early, np.nan)
 
     return pd.DataFrame({
@@ -128,16 +128,22 @@ def _event_within(d: pd.DataFrame, ev: pd.DataFrame, days: int) -> np.ndarray:
     return d["rec_id"].isin(set(m["rec_id"])).to_numpy()
 
 
-def _early_redemption(d: pd.DataFrame, t: pd.DataFrame, L: np.ndarray, days: int) -> np.ndarray:
-    """A sell of the recommended exposure within the quality window after the decision."""
+def _early_redemption(d: pd.DataFrame, t: pd.DataFrame, L: np.ndarray, days: int,
+                      pos: np.ndarray) -> np.ndarray:
+    """The hit was reversed: sells of the recommended exposure within the quality window after the
+    decision exceed half the inflow that made the hit. Selling a little of an older holding in
+    the same exposure is not an early redemption of what the recommendation bought."""
     sells = t[t["side"] == "sell"]
     if sells.empty:
         return np.zeros(len(d), dtype=bool)
-    m = d[["rec_id", "client_id", "ts", "e", "W"]].merge(sells[["client_id", "ts", "p"]], on="client_id",
-                                                         suffixes=("", "_t"))
+    m = d[["rec_id", "client_id", "ts", "e", "W"]].merge(sells[["client_id", "ts", "p", "amount_sgd"]],
+                                                         on="client_id", suffixes=("", "_t"))
     m = m[(m["ts_t"] > m["ts"]) & (m["ts_t"] <= m["ts"] + pd.Timedelta(days=days))]
-    m = m[L[m["p"].to_numpy(int), m["e"].to_numpy(int)] > 0.5]
-    return d["rec_id"].isin(set(m["rec_id"])).to_numpy()
+    wgt = L[m["p"].to_numpy(int), m["e"].to_numpy(int)]
+    m = m.assign(out=m["amount_sgd"].to_numpy(float) * wgt)[wgt > 0]
+    sold = m.groupby("rec_id")["out"].sum()
+    s = d["rec_id"].map(sold).fillna(0.0).to_numpy(float)
+    return s > 0.5 * np.maximum(pos, 1.0)
 
 
 def complete_window(decisions: pd.DataFrame, outcomes: pd.DataFrame, data_end: pd.Timestamp) -> np.ndarray:

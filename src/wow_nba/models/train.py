@@ -168,6 +168,10 @@ def train_all(cfg: Config, log: Callable[[str], None] = print) -> list[str]:
     ts = fit_warm_start(X[ra], arm[ra], y[ra], arms, bc.warm_weight)
     ts.noise_var, ts.scale = bc.noise_var, bc.posterior_scale
     registry.save("bandit", ts)
+    # Same warm start on training clients only, so off-policy evaluation can score P3 out of sample.
+    ts_ope = fit_warm_start(X[ra & ~test], arm[ra & ~test], y[ra & ~test], arms, bc.warm_weight)
+    ts_ope.noise_var, ts_ope.scale = bc.noise_var, bc.posterior_scale
+    registry.save("bandit_ope", ts_ope)
     log(f"bandit: warm start on {int(ra.sum()):,} rows, {len(arms)} arms, d={ts.d}")
     naive_rows = (d["delivered"].to_numpy() | (d["holdout_flag"] == "global").to_numpy())
     naive_arm = np.where(d["holdout_flag"] == "global", "control", d["action"].to_numpy(str))

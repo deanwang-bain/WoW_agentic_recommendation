@@ -75,19 +75,26 @@ class _StubScorer:
 def test_ope_recovers_known_policy_value() -> None:
     rng = np.random.default_rng(4)
     n = 60_000
-    held = rng.random(n) < 0.1
+    held = rng.random(n) < 0.11  # realised share differs from the nominal 10%; OPE must use it
     act = np.where(rng.random(n) < 0.7, "idea", "explain")
     truth = {"none": 0.10, "idea": 0.15, "explain": 0.30}
     a_log = np.where(held, "none", act)
     hit = rng.random(n) < np.vectorize(truth.get)(a_log)
     meta = pd.DataFrame({"holdout_flag": np.where(held, "global", "none"), "action": act,
-                         "exposure_hit": hit, "fam_p": [{"idea": 0.7, "explain": 0.3}] * n})
+                         "exposure_hit": hit, "fam_p": [{"idea": 0.7, "explain": 0.3}] * n,
+                         "client_id": [f"C{i // 3:06d}" for i in range(n)]})
     sc = _StubScorer()
     sc.n = n
-    out = estimates(meta, sc, np.full(n, "explain", dtype=object), 0.1, boot=20)  # type: ignore[arg-type]
+    out = estimates(meta, sc, np.full(n, "explain", dtype=object), boot=20)  # type: ignore[arg-type]
     target = 1000 * (truth["explain"] - truth["none"])  # 200 incremental hits per 1,000 opportunities
     for k in ("ips", "snips", "dr"):
-        assert abs(out[k] - target) < 30, (k, out[k])
-    on = estimates(meta, sc, None, 0.1, boot=20)  # type: ignore[arg-type]
-    expected_on = 1000 * (0.9 * (0.7 * 0.15 + 0.3 * 0.30) + 0.1 * 0.10 - 0.10)
-    assert abs(on["snips"] - expected_on) < 30
+        assert abs(out[k] - target) < 25, (k, out[k])
+    half = np.where(np.arange(n) % 2 == 0, "explain", "none").astype(object)
+    out = estimates(meta, sc, half, boot=20)  # type: ignore[arg-type]
+    for k in ("ips", "snips", "dr"):
+        assert abs(out[k] - target / 2) < 20, (k, out[k])
+    on = estimates(meta, sc, None, boot=20)  # type: ignore[arg-type]
+    r = hit.astype(float)
+    exact = 1000 * (1 - held.mean()) * (r[~held].mean() - r[held].mean())
+    assert abs(on["ips"] - exact) < 1e-6 and abs(on["snips"] - exact) < 1e-6
+    assert abs(on["dr"] - exact) < 15

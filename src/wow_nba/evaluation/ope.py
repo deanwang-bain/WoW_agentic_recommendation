@@ -3,8 +3,8 @@
 What is evaluated. On every event-mode opportunity P0 logged, a target policy picks an action
 family (show impact, explain, idea, RM handoff, hold, reinvest, link) or `none` (do not push).
 The exposure is as logged. P0's probability of each family is in the decision context
-(`fam_p`), and `none` is the 10% global holdout, randomised by client. The reward is the
-exposure hit.
+(`fam_p`), and `none` is the global holdout, randomised by client. The reward is the exposure
+hit. Only test clients are scored (see `ope_report`).
 
 What is not evaluated: exposure re-ranking within a family, budget re-allocation across
 opportunities P0 never logged, and online learning (P3 is evaluated at its warm-start posterior).
@@ -52,7 +52,7 @@ class LogScorer:
         metrics = json.loads((registry.model_dir() / "metrics.json").read_text())
         self.uplift = registry.load(f"uplift_{metrics.get('uplift_choice', 'T')}")
         self.prop = registry.load("propensity")
-        self.bandit = registry.load("bandit")
+        self.bandit = registry.load("bandit_ope" if registry.exists("bandit_ope") else "bandit")
         st = {t: contracts.read(t) for t in ("clients", "exposures", "products", "product_exposures")}
         wrappers = list(cfg.exposures.wrappers)
         margin = st["products"].groupby("wrapper")["margin_bps"].mean() / 1e4
@@ -107,56 +107,70 @@ def target_choices(sc: LogScorer, cfg: Config) -> dict[str, np.ndarray]:
     return out
 
 
-def estimates(meta: pd.DataFrame, sc: LogScorer, choice: np.ndarray | None, global_share: float,
-              reward: str = "exposure_hit", boot: int = 200, seed: int = 11) -> dict[str, float]:
-    """IPS, SNIPS and DR of V(pi) - V(none), per 1,000 opportunities, with bootstrap 95% CIs.
+def estimates(meta: pd.DataFrame, sc: LogScorer, choice: np.ndarray | None, reward: str = "exposure_hit",
+              boot: int = 200, seed: int = 11) -> dict[str, float]:
+    """IPS, SNIPS and DR of V(pi) - V(none), per 1,000 opportunities, with client-cluster bootstrap CIs.
 
-    `choice=None` evaluates the logging policy itself (importance weight 1 on every row), which
-    is the sanity check: all three estimators must agree with the plain on-policy average.
+    The logged arm is (family a, delivered d). The global holdout is randomised by client,
+    independently of the opportunity, so P(d = 0) is its realised share in the log (not the
+    nominal 10%, which hashing only approximates), and P(a | x) is the logged family propensity
+    `fam_p`, the same in both arms. Where pi pushes family f, its incremental value is
+    E[Y(f)] - E[Y(none)]: Y(f) is read off delivered rows with a = f, weight 1 / ((1 - mu0) fam_p[f]);
+    Y(none) off every holdout row, weight 1 / mu0, because without a push the family does not
+    matter. SNIPS self-normalises each side; DR adds the outcome model's prediction and corrects it
+    with the weighted residuals.
+
+    `choice=None` evaluates the logging policy itself, the sanity check: IPS and SNIPS then equal
+    (1 - mu0) x (delivered hit rate - holdout hit rate) exactly, and DR must agree within noise.
     """
     held = (meta["holdout_flag"] == "global").to_numpy()
-    a_log = np.where(held, "none", meta["action"].to_numpy(str))
+    dlv = ~held
+    mu0 = float(held.mean())
+    a_log = meta["action"].to_numpy(str)
     fam_p = meta["fam_p"].to_numpy()
-    mu = np.where(held, global_share,
-                  (1 - global_share) * np.array([f.get(a, np.nan) for f, a in zip(fam_p, a_log, strict=True)]))
     r = meta[reward].to_numpy(float)
-    on_policy = choice is None
-    if on_policy:
-        choice = a_log
-    q_log = np.empty(len(meta))
-    q_pi = np.empty(len(meta))
-    q_none = sc.q("none")
-    for a in set(a_log) | set(choice):
-        qa = sc.q(a)
-        q_log[a_log == a] = qa[a_log == a]
-        q_pi[choice == a] = qa[choice == a]
+    n = len(meta)
+    acts = sorted({a for f in fam_p for a in f} | set(a_log))
+    Q = {a: sc.q(a) for a in acts}
+    q0 = sc.q("none")
     if reward == "hit_value":  # outcome model is a probability; scale by the average value of a hit
         scale = r[r > 0].mean() if (r > 0).any() else 0.0
-        q_log, q_pi, q_none = q_log * scale, q_pi * scale, q_none * scale
-
-    def contrib(target: np.ndarray, qt: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        w = (a_log == target) / mu
-        return w * r, w, qt + w * (r - q_log)
-
+        Q, q0 = {a: v * scale for a, v in Q.items()}, q0 * scale
+    w0 = held / mu0
+    on_policy = choice is None
     if on_policy:
-        ipi, wpi, dpi = r, np.ones(len(r)), r.copy()
+        g = np.full(n, 1 - mu0)  # the logging policy pushes with probability 1 - mu0
+        w1 = dlv / (1 - mu0)  # with g: pi(arm) / mu(arm) = 1 on every delivered row
+        q_pi = sum(np.array([f.get(a, 0.0) for f in fam_p]) * Q[a] for a in acts)  # E_pi[q(f)] among pushes
+        q_log = np.select([a_log == a for a in acts], [Q[a] for a in acts])
+        choice = np.where(held, "none", a_log)
     else:
-        ipi, wpi, dpi = contrib(choice, q_pi)
-    ino, wno, dno = contrib(np.full(len(meta), "none", dtype=object), q_none)
+        g = (choice != "none").astype(float)
+        p_f = np.array([f.get(c, 0.0) for f, c in zip(fam_p, choice, strict=True)])
+        match = dlv & (a_log == choice) & (p_f > 0)
+        w1 = np.where(match, 1.0 / ((1 - mu0) * np.maximum(p_f, 1e-12)), 0.0)
+        q_pi = np.select([choice == a for a in acts], [Q[a] for a in acts], default=0.0)
+        q_log = q_pi
+    t1, t0 = g * w1 * r, g * w0 * r
+    dr_row = g * ((q_pi - q0) + w1 * (r - q_log) - w0 * (r - q0))
+    cid = pd.factorize(meta["client_id"])[0] if "client_id" in meta else np.arange(n)
 
-    def est(idx: np.ndarray) -> tuple[float, float, float]:
-        ips = ipi[idx].mean() - ino[idx].mean()
-        snips = ipi[idx].sum() / max(wpi[idx].sum(), 1e-9) - ino[idx].sum() / max(wno[idx].sum(), 1e-9)
-        dr = dpi[idx].mean() - dno[idx].mean()
-        return 1000 * ips, 1000 * snips, 1000 * dr
+    def est(wt: np.ndarray) -> tuple[float, float, float]:
+        tot = max(wt.sum(), 1e-9)
+        ips = ((t1 - t0) * wt).sum() / tot
+        share = (g * wt).sum() / tot
+        s1 = (t1 * wt).sum() / max((g * w1 * wt).sum(), 1e-9)
+        s0 = (t0 * wt).sum() / max((g * w0 * wt).sum(), 1e-9)
+        dr = (dr_row * wt).sum() / tot
+        return 1000 * ips, 1000 * share * (s1 - s0), 1000 * dr
 
-    allx = np.arange(len(meta))
-    point = est(allx)
+    point = est(np.ones(n))
     rng = np.random.default_rng(seed)
-    bs = np.array([est(rng.integers(0, len(meta), len(meta))) for _ in range(boot)])
+    n_cl = int(cid.max()) + 1 if n else 0
+    bs = np.array([est(rng.poisson(1.0, n_cl).astype(float)[cid]) for _ in range(boot)])
     lo, hi = np.percentile(bs, [2.5, 97.5], axis=0)
     share = float((choice != "none").mean())
-    out = {"push_share": share, "n": len(meta)}
+    out = {"push_share": share, "n": n, "holdout_share": mu0}
     for k, name in enumerate(("ips", "snips", "dr")):
         out[name], out[f"{name}_lo"], out[f"{name}_hi"] = point[k], lo[k], hi[k]
         out[f"{name}_per_push"] = point[k] / max(share, 1e-9) / 1000
@@ -164,12 +178,14 @@ def estimates(meta: pd.DataFrame, sc: LogScorer, choice: np.ndarray | None, glob
 
 
 def ope_report(cfg: Config) -> tuple[pd.DataFrame, int]:
+    """Evaluate on the test clients only: the uplift models (and the OPE copy of the bandit warm
+    start) never saw them. Scoring the training rows would let each target policy pick, in
+    sample, the actions whose logged outcomes happened to be good, and overstate its value."""
     meta, X = load_log(cfg)
+    test = meta["test"].to_numpy(bool)
+    meta, X = meta[test].reset_index(drop=True), X[test].reset_index(drop=True)
     sc = LogScorer(cfg, meta, X)
-    rows = []
-    gshare = cfg.policies.holdouts.global_
-    on = estimates(meta, sc, None, gshare)  # behaviour policy itself, sanity check
-    rows.append({"policy": P0 + " (as logged)", **on})
+    rows = [{"policy": P0 + " (as logged)", **estimates(meta, sc, None)}]  # sanity check
     for name, ch in target_choices(sc, cfg).items():
-        rows.append({"policy": name, **estimates(meta, sc, ch, gshare)})
+        rows.append({"policy": name, **estimates(meta, sc, ch)})
     return pd.DataFrame(rows), len(meta)

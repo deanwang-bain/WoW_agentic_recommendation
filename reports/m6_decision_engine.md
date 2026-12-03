@@ -46,6 +46,26 @@
   uses it (see M7). This is a field inside the free-form JSON context; the contract is unchanged.
 - **The policy never sees the true stage.** The simulator now passes sessions to the policy with
   the true stage removed. P0 never used it; the change makes the guarantee explicit.
+- **Ghost pushes for the global holdout.** A holdout client's would-have push counts towards the
+  weekly push counter that the fatigue rule reads (and towards the `pushes_7d` context feature).
+  Without this, holdout clients are never thinned by fatigue, so their would-have decision stream
+  drifts away from the treated one, and delivered-vs-holdout comparisons understate any policy
+  that runs the rule (P2 showed about half its true lift on the 5k dev world). Behaviour (P8
+  fatigue) still responds only to pushes the client actually received.
+
+## Simulator fixes found while building M7
+- **Buys could create money.** Buys are sized as a share of AUM, which includes illiquid holdings,
+  and any cash shortfall used to be funded from outside the bank. Frequent traders compounded
+  without limit (one client grew from S$1.7M to S$6.1B in a year). Now a buy is capped at
+  cash plus older liquid holdings (never below the product's minimum ticket), and the gap is
+  funded by switching out of those holdings, oldest first. Switches never touch lots bought in
+  the last 90 days or the exposure being bought, so they cannot look like early redemptions.
+  No random draws were added, so p0 stays exact and runs stay byte-identical for a seed. Switch
+  sells are labelled `organic` in the truth table, as the client's own decision, so the truth
+  contract is unchanged.
+- **Early redemption counts only a reversal of the hit.** The quality check used to fail a hit on
+  any sell in the exposure within 90 days, including a trim of an older holding. Now it fails
+  when those sells exceed half of the inflow that made the hit.
 
 ## Tests
 `tests/test_decision.py`:
