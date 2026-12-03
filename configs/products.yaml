@@ -1,0 +1,61 @@
+# Product hierarchy: L1 asset class → L2 product → L3 product (SKU). Names are generic placeholders, not the bank's shelf.
+# risk: 1–5. complex: needs CKA and RM hand-off. house_view: OW / N / UW. min_ticket in SGD.
+# expert: concerns the rule-based expert model links to this L2 product on day one (main links only).
+
+l1:
+  - {id: deposits,    name: Deposits}
+  - {id: fx,          name: FX}
+  - {id: metals,      name: Metals}
+  - {id: bonds,       name: Bonds}
+  - {id: equities,    name: Equities}
+  - {id: multi_asset, name: Multi-asset}
+  - {id: structured,  name: Structured}
+  - {id: insurance,   name: Insurance}
+  - {id: services,    name: Planning services}
+
+l2:
+  - {id: fd_ladder,        l1: deposits,    name: Fixed deposit ladder,          risk: 1, complex: false, house_view: N,  type: deposit,    expert: [maturity_coming]}
+  - {id: mca,              l1: fx,          name: Multi-currency account,        risk: 2, complex: false, house_view: N,  type: deposit,    expert: [currency_mismatch]}
+  - {id: dci,              l1: fx,          name: Dual-currency investment,      risk: 3, complex: true,  house_view: N,  type: structured, expert: []}
+  - {id: gold_account,     l1: metals,      name: Gold savings account,          risk: 3, complex: false, house_view: OW, type: account,    expert: []}
+  - {id: gold_etf,         l1: metals,      name: Gold ETF,                      risk: 3, complex: false, house_view: OW, type: etf,        expert: []}
+  - {id: sd_bond_fund,     l1: bonds,       name: Short-duration bond fund,      risk: 2, complex: false, house_view: OW, type: fund,       expert: [idle_cash, risk_above_profile]}
+  - {id: bond_ladder,      l1: bonds,       name: Bond ladder,                   risk: 2, complex: false, house_view: OW, type: bond,       expert: [maturity_coming, income_shortfall]}
+  - {id: single_bonds,     l1: bonds,       name: Single bonds,                  risk: 3, complex: false, house_view: N,  type: bond,       expert: []}
+  - {id: global_eq_fund,   l1: equities,    name: Global quality equity fund,    risk: 4, complex: false, house_view: N,  type: fund,       expert: []}
+  - {id: asia_income_eq,   l1: equities,    name: Asia income equity fund,       risk: 4, complex: false, house_view: UW, type: fund,       expert: [income_shortfall]}
+  - {id: income_multi,     l1: multi_asset, name: Income multi-asset fund,       risk: 3, complex: false, house_view: N,  type: fund,       expert: [income_shortfall, idle_cash]}
+  - {id: balanced_fund,    l1: multi_asset, name: Balanced fund,                 risk: 3, complex: false, house_view: N,  type: fund,       expert: [concentration]}
+  - {id: cp_note,          l1: structured,  name: Capital-protected note,        risk: 3, complex: true,  house_view: N,  type: structured, expert: []}
+  - {id: autocall_note,    l1: structured,  name: Autocallable note,             risk: 5, complex: true,  house_view: N,  type: structured, expert: [], adds_to: us_tech}
+  - {id: term_life,        l1: insurance,   name: Term life cover,               risk: 1, complex: false, house_view: N,  type: insurance,  expert: [protection_short]}
+  - {id: retirement_plan,  l1: insurance,   name: Retirement income plan,        risk: 2, complex: false, house_view: N,  type: insurance,  expert: [retirement_short]}
+  - {id: whole_life_legacy, l1: insurance,  name: Whole life with legacy rider,  risk: 2, complex: false, house_view: N,  type: insurance,  expert: [legacy_unplanned]}
+  - {id: estate_referral,  l1: services,    name: Estate planning referral,      risk: 1, complex: false, house_view: N,  type: service,    expert: [legacy_unplanned]}
+  - {id: consolidation,    l1: services,    name: Account consolidation,         risk: 1, complex: false, house_view: N,  type: service,    expert: [spread_across_banks]}
+
+l3:                          # SKUs; structured notes also launch weekly in the simulator (see world.yaml)
+  - {id: fd_sgd_3612,   l2: fd_ladder,        name: SGD 3-6-12 month ladder,                   house_preferred: true,  min_ticket: 20000}
+  - {id: fd_usd_612,    l2: fd_ladder,        name: USD 6-12 month ladder,                     house_preferred: false, min_ticket: 20000}
+  - {id: mca_gbp,       l2: mca,              name: GBP account,                               house_preferred: true,  min_ticket: 0}
+  - {id: mca_aud,       l2: mca,              name: AUD account,                               house_preferred: false, min_ticket: 0}
+  - {id: dci_usdsgd_1m, l2: dci,              name: USD/SGD 1-month DCI,                       house_preferred: true,  min_ticket: 50000}
+  - {id: gold_sav,      l2: gold_account,     name: Gold savings account,                      house_preferred: true,  min_ticket: 1000}
+  - {id: gold_etf_glb,  l2: gold_etf,         name: Global gold ETF,                           house_preferred: true,  min_ticket: 1000}
+  - {id: sdb_sgd,       l2: sd_bond_fund,     name: SGD short-duration bond fund,              house_preferred: true,  min_ticket: 1000}
+  - {id: sdb_usd_ig,    l2: sd_bond_fund,     name: USD short-duration IG fund,                house_preferred: false, min_ticket: 1000}
+  - {id: bl_sgd_govt,   l2: bond_ladder,      name: SGD government bond ladder, 2–5 years,     house_preferred: true,  min_ticket: 100000}
+  - {id: bl_usd_ig,     l2: bond_ladder,      name: USD IG bond ladder, 2–5 years,             house_preferred: false, min_ticket: 200000}
+  - {id: sb_usd_2029,   l2: single_bonds,     name: USD IG corporate bond 2029,                house_preferred: true,  min_ticket: 200000}
+  - {id: geq_quality,   l2: global_eq_fund,   name: Global quality equity fund,                house_preferred: true,  min_ticket: 1000}
+  - {id: geq_index_etf, l2: global_eq_fund,   name: World index ETF,                           house_preferred: false, min_ticket: 1000}
+  - {id: asia_div,      l2: asia_income_eq,   name: Asia dividend equity fund,                 house_preferred: true,  min_ticket: 1000}
+  - {id: glb_income,    l2: income_multi,     name: Global income fund,                        house_preferred: true,  min_ticket: 1000}
+  - {id: glb_balanced,  l2: balanced_fund,    name: Global balanced fund,                      house_preferred: true,  min_ticket: 1000}
+  - {id: cpn_2y_glb,    l2: cp_note,          name: 2-year capital-protected note on global equities, house_preferred: true, min_ticket: 100000}
+  - {id: ac_us_tech,    l2: autocall_note,    name: Autocallable on a US tech basket,          house_preferred: true,  min_ticket: 100000}
+  - {id: tl_20y,        l2: term_life,        name: Term life, 20 years,                       house_preferred: true,  min_ticket: 0}
+  - {id: rip_65,        l2: retirement_plan,  name: Retirement income plan, payouts from 65,   house_preferred: true,  min_ticket: 50000}
+  - {id: wl_legacy,     l2: whole_life_legacy, name: Whole life legacy plan,                   house_preferred: true,  min_ticket: 100000}
+  - {id: will_trust,    l2: estate_referral,  name: Will and trust referral,                   house_preferred: true,  min_ticket: 0}
+  - {id: transfer_in,   l2: consolidation,    name: Transfer-in from other banks,              house_preferred: true,  min_ticket: 0}

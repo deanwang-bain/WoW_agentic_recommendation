@@ -1,0 +1,54 @@
+# Build plan (v0.3)
+
+One milestone per session. Each ends with tests green, a report in `reports/`, and this checklist updated.
+Ask before changing a contract, a planted effect or the taxonomy.
+
+## Kick-off prompt
+See `prompts/00-kickoff.md`.
+
+## Milestones
+### M0 Scaffold and contracts
+- [ ] `uv sync --extra dev` works; `uv run wow --help` lists commands
+- [ ] Pydantic loaders for every YAML in `configs/`
+- [ ] Pandera schemas for every table in design section 4, plus truth tables; validate on write
+- [ ] `tests/test_truth_isolation.py` green
+### M1 World: customers, products, holdings
+- [ ] Customers with segment traits, tiers, consent, stated goals for 40%
+- [ ] Concern intensities (truth) and rule-measurable inputs (cash share, concentration, maturities…)
+- [ ] L1/L2/L3 shelf with weekly note launches; holdings and transactions over 3 years
+- Accept: `reports/m1_world.md` with distributions by segment
+### M2 World: take-up, outcomes, events, decisions
+- [ ] Take-up from true fit (E1, E2), push bias (E3), type preference (E4); resolved and held-90d outcomes
+- [ ] App and avatar event streams from the true stage process (E6)
+- [ ] Six months of decisions with exploration, holdout, tracking IDs; responses with E7–E11
+- Accept: `reports/m2_truth.md` showing each planted effect in the randomized data
+### M3 Steps 1–2: segmentation and goals
+- [ ] Gaussian mixture segmentation (k-means baseline); metrics and ARI vs truth
+- [ ] Rule-based concerns; multi-label gradient boosting on stated goals; keyword text features (LLM optional)
+- Accept: precision, recall and calibration per goal; E5 recovered
+### M4 Step 3: matching
+- [ ] Expert model baseline; neighbourhood CF on concern profiles, raw and outcome-weighted; combination signal
+- [ ] Hold-out evaluation: hit rate and precision in top 3, pushed share; lift heatmap
+- Accept: E1, E2, E3 recovered
+### M5 Step 4: rules and preference
+- [ ] Rule engine with reasons; L3 selection; type-preference model
+- Accept: zero breaches, identical replay, preference beats most popular; E4 recovered
+### M6 Step 5: stage model
+- [ ] hmmlearn CategoricalHMM, Baum–Welch, rule anchors name states; forward filtering per customer
+- Accept: label-free checks; transition recovery and confusion (sim only); E6 recovered
+### M7 Step 6: next best action
+- [ ] Stage gate, push limits, cooling-off; templated wording (LLM optional) with checks; T-learner uplift
+- [ ] Simulated delays from `world.yaml: latency`
+- Accept: E7, E8, E10 recovered; delay and quality measures computed
+### M8 Dashboard
+- [ ] `wow export-dashboard` writes `exports/dashboard_data.json` matching `docs/dashboard-spec.md`
+- [ ] `dashboard/build_dashboard.py` embeds it into `dashboard/template.html` → `exports/dashboard.html`
+- [ ] A contract test validates the export against the spec
+- Accept: dashboard opens offline and every tab renders from real results
+### M9 Planted vs recovered
+- [ ] One table, every effect: planted, recovered, status; shown on the World tab and the demo's Model performance tab
+### M10 Load the run into the demo
+- [ ] `python demo/load_run.py exports/dashboard_data.json exports/wow-goals-demo.html`
+- [ ] Open it headless (Playwright): no console errors; World and Model performance tabs show the run ID, not "Sample numbers"
+- [ ] Every number on those two tabs matches `exports/dashboard_data.json`
+- Accept: `exports/wow-goals-demo.html` ready to upload to claude.ai to republish the demo

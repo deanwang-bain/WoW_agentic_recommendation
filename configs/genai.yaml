@@ -1,0 +1,4 @@
+# Optional. With enabled: false, deterministic templates and keyword features run and no API calls are made.
+enabled: false
+model: claude-sonnet-5-5
+cache_dir: data/genai_cache          # cache every response so runs stay reproducible

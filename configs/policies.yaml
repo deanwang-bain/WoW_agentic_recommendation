@@ -1,0 +1,28 @@
+# Rule-based settings: available immediately, deterministic, same answer every time.
+suitability:
+  max_risk_above_profile: 0          # product risk must be <= customer risk profile
+  complex_requires_cka: true         # complex products need CKA; otherwise route to the RM
+concentration_limit: 0.20            # block products that add to an exposure above this share
+diversity: {max_per_l1_in_top3: 1}
+ticket_size: {use_investable_cash: true}
+house_view: {underweight_multiplier: 0.7}
+
+stage_gate:                          # what each stage allows WoW to show
+  monitor_review: {show_products: false, action: "Personalized triggers: quiet unless something matters"}
+  plan:           {show_products: inside_plan, action: "Planning made easy: answers planning questions, simulates scenarios"}
+  understand:     {show_products: false, action: "Timely portfolio updates: what is happening and why"}
+  optimize:       {show_products: true, action: "Ideas that fit me: L3 products with reasons; RM brief behind the scenes"}
+  transact:       {show_products: true, action: "A nudge to execute: reminders; RM hand-off for complex products"}
+
+pushes:
+  max_per_week: 2
+  quiet_hours: ["22:00", "08:00"]
+  materiality_threshold: {accumulator: 0.010, delegator: 0.025, planner: 0.008, preserver: 0.010, trader: 0.010}
+  cooling_off_anxiety: 0.70          # no product pushes above this anxiety score
+
+logging:
+  exploration_epsilon: 0.15          # 10%–20% exploration, logged with propensities
+  global_holdout: 0.10
+  tracking_id: true                  # every decision carries an ID into RM brief and booking
+
+windows_days: {market_moving: 14, money_moving: 30, portfolio_health: 30, life_and_calendar: 90, execution: 7, quality: 90}

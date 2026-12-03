@@ -1,0 +1,68 @@
+# Synthetic customer world for the WoW hyper-personalization model. All values illustrative.
+seed: 20261203
+
+customers:
+  n: 20000
+  showcase: 50                     # customers exported in full to the dashboard
+  beta_subsample: 50               # mirrors the WoW beta size, for small-sample checks
+  tiers: {premier_private_client: 0.15, premier: 0.55, emerging_affluent: 0.30}
+  fact_find_share: 0.40            # share with stated goals on file: the supervised labels for step 2
+  consent_data_sharing: 0.55
+
+calendar:
+  start: 2024-01-01
+  history_years: 3                 # holdings, transactions, take-up and outcomes
+  app_event_months: 12             # app and avatar event streams for the stage model
+  decision_log_months: 6           # WoW decisions with exploration and a holdout
+  tick: day
+
+shelf:
+  structured_note_launches_per_week: 6
+  note_tenor_months: [3, 12]
+
+# Behavioral segments: truth only. Observable behavior is generated from these with noise.
+segment_mix: {accumulator: 0.25, delegator: 0.20, planner: 0.20, preserver: 0.15, trader: 0.20}
+segment_traits:                    # [mean, sd]
+  self_direction:      {accumulator: [0.72, 0.10], delegator: [0.20, 0.08], planner: [0.50, 0.10], preserver: [0.12, 0.06], trader: [0.92, 0.05]}
+  trades_per_month:    {accumulator: [5, 2],      delegator: [1, 0.5],    planner: [2, 1],      preserver: [0.6, 0.3],   trader: [20, 6]}
+  app_sessions_week:   {accumulator: [7, 2],      delegator: [3, 1],      planner: [4, 1.5],    preserver: [1, 0.5],     trader: [12, 3]}
+  rm_contacts_month:   {accumulator: [0.5, 0.2],  delegator: [2.0, 0.6],  planner: [1.2, 0.4],  preserver: [1.8, 0.5],   trader: [0.2, 0.1]}
+  family_spend_share:  {accumulator: [0.12, 0.05], delegator: [0.08, 0.04], planner: [0.25, 0.08], preserver: [0.07, 0.03], trader: [0.03, 0.02]}
+  yield_taste:         {accumulator: [0.35, 0.15], delegator: [0.30, 0.15], planner: [0.25, 0.10], preserver: [0.45, 0.15], trader: [0.60, 0.15]}
+  anxiety_baseline:    {accumulator: [0.20, 0.08], delegator: [0.40, 0.10], planner: [0.30, 0.08], preserver: [0.45, 0.10], trader: [0.15, 0.06]}
+
+# Concern intensities by segment (mean); each customer gets noise on top. 0 below 0.15.
+concern_means:
+  accumulator: {idle_cash: 0.60, concentration: 0.40, protection_short: 0.50, retirement_short: 0.20}
+  delegator:   {income_shortfall: 0.60, maturity_coming: 0.55, retirement_short: 0.50, risk_above_profile: 0.20}
+  planner:     {protection_short: 0.60, currency_mismatch: 0.55, retirement_short: 0.35, idle_cash: 0.30}
+  preserver:   {legacy_unplanned: 0.65, spread_across_banks: 0.50, income_shortfall: 0.30, protection_short: 0.30}
+  trader:      {concentration: 0.65, risk_above_profile: 0.55, idle_cash: 0.20}
+
+# Named effects the models should recover. The dashboard's "planted vs recovered" table checks each one.
+planted_effects:
+  E1_concern_product_fit:    {source: true_fit_matrix, note: "expert model knows only the main links (see products.yaml); AI-based matching should find secondary ones"}
+  E2_concern_combinations:   {links: [[maturity_coming, income_shortfall, bond_ladder, 0.30], [retirement_short, income_shortfall, retirement_plan, 0.30],
+                                      [concentration, risk_above_profile, cp_note, 0.25], [legacy_unplanned, protection_short, whole_life_legacy, 0.30],
+                                      [idle_cash, currency_mismatch, mca, 0.20]]}
+  E3_sales_push_bias:        {pushed: {dci: {push_from: {idle_cash: 0.30, currency_mismatch: 0.25}, resolve_rate: 0.20},
+                                       autocall_note: {push_from: {concentration: 0.30, idle_cash: 0.20}, resolve_rate: 0.15}},
+                              note: "raw take-up looks good, outcomes do not; outcome weighting must remove them"}
+  E4_type_preference:        {yield_seekers_prefer: [structured, deposit], others_prefer: [fund, etf, bond]}
+  E5_unstated_goals:         {signals: {life_protection: [family_spend_share, new_dependant], education_milestones: [foreign_tuition_payments], retirement: [age_over_50_no_pension]},
+                              note: "rules cannot see these; the AI-based goal model should"}
+  E6_stage_dynamics:         {transitions: {monitor_review: {monitor_review: 0.80, understand: 0.07, optimize: 0.05, plan: 0.05, transact: 0.03},
+                                            understand: {monitor_review: 0.30, understand: 0.50, optimize: 0.15, plan: 0.04, transact: 0.01},
+                                            optimize: {monitor_review: 0.20, understand: 0.07, optimize: 0.50, plan: 0.05, transact: 0.18},
+                                            plan: {monitor_review: 0.25, understand: 0.12, optimize: 0.05, plan: 0.56, transact: 0.02},
+                                            transact: {monitor_review: 0.50, understand: 0.02, optimize: 0.06, plan: 0.10, transact: 0.32}},
+                              note: "true hidden stages; the unsupervised stage model should approximately recover them"}
+  E7_maturity_timing:        {base_reinvest_no_contact: 0.35, push_25_35d_uplift: 0.20, push_under_7d_uplift: 0.03}
+  E8_anxiety_backfire:       {state: anxious_after_drawdown, idea_push_engagement_uplift: -0.05, early_redemption_uplift: 0.10}
+  E9_rm_channel:             {segments: [delegator, preserver], rm_booking_lag_days: [2, 14]}
+  E10_fatigue:               {free_pushes_per_week: 2, opt_out_per_extra_push: 0.01}
+  E11_held_away:             {consolidation_uplift_per_held_away_share: 0.20, requires_consent: true}
+
+latency:                           # simulated delays for step 6 measures
+  trigger_to_message_minutes: {median: 4, p95: 14}
+  reply_seconds: {median: 1.8, p95: 2.9}

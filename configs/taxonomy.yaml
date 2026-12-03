@@ -1,0 +1,59 @@
+# Taxonomy for the WoW hyper-personalization model. Illustrative; align with the bank's fact-find and RM tool.
+
+goals:                       # L1: what matters to the customer
+  - {id: wealth_accumulation,  name: Wealth accumulation,          category: Investment}
+  - {id: regular_income,       name: Regular income,               category: Investment}
+  - {id: capital_preservation, name: Capital preservation,         category: Investment}
+  - {id: retirement,           name: Retirement,                   category: Investment}
+  - {id: education_milestones, name: Education and milestones,     category: Investment}
+  - {id: life_protection,      name: Life and mortgage protection, category: Protection}
+  - {id: legacy,               name: Legacy,                       category: Legacy}
+
+concerns:                    # L2: what stands between the customer and a goal
+  # rule: how the rule-based logic measures it (null = only the AI-based model can infer it)
+  - {id: idle_cash,          name: Too much idle cash,              goal: wealth_accumulation,  rule: "cash_share - planned_cash_share > 0.05"}
+  - {id: concentration,      name: Too concentrated,                goal: capital_preservation, rule: "max_exposure_share > 0.25"}
+  - {id: risk_above_profile, name: More risk than intended,         goal: capital_preservation, rule: "portfolio_risk - risk_profile >= 1"}
+  - {id: income_shortfall,   name: Not enough income,               goal: regular_income,       rule: "portfolio_yield < stated_income_need"}
+  - {id: maturity_coming,    name: Large maturity coming up,        goal: regular_income,       rule: "maturing_90d / aum > 0.15"}
+  - {id: retirement_short,   name: Retirement may be underfunded,   goal: retirement,           rule: null}
+  - {id: protection_short,   name: Family under-protected,          goal: life_protection,      rule: "sum_assured < 3 * annual_income"}
+  - {id: currency_mismatch,  name: Future costs in another currency, goal: education_milestones, rule: null}
+  - {id: legacy_unplanned,   name: No plan to pass on wealth,       goal: legacy,               rule: "no_nominee_or_trust and age >= 60"}
+  - {id: spread_across_banks, name: Wealth spread across banks,     goal: wealth_accumulation,  rule: null}
+
+behaviors:                   # step 1 behavior dimensions, as in the RM tool
+  [lifestyle_and_values, family_values, risk_tolerance, financial_literacy, tech_savviness]
+
+segments:                    # behavioral segments (truth labels exist only in the simulator)
+  - {id: accumulator, name: Self-directed accumulator}
+  - {id: delegator,   name: Income-seeking delegator}
+  - {id: planner,     name: Planner who checks before acting}
+  - {id: preserver,   name: Legacy-focused preserver}
+  - {id: trader,      name: Active self-directed trader}
+
+stages:                      # journey stages; monitor_review is always on and is the hub
+  - {id: monitor_review, name: Monitor and review, hub: true}
+  - {id: plan,           name: Plan}
+  - {id: understand,     name: Understand}
+  - {id: optimize,       name: Optimize}
+  - {id: transact,       name: Transact}
+stage_cycle: [plan, understand, optimize, transact]   # goals frame what matters → insight to idea → across the line → outcome feeds back
+
+trigger_types: [life_and_calendar, market_moving, money_moving, portfolio_health, execution]
+
+events:                      # app and avatar events the stage model sees
+  # anchor: a rule-based stage when the event is unambiguous (used to name states, never as training labels)
+  - {id: open_overview,      name: Opened portfolio overview}
+  - {id: open_alert,         name: Opened a market or maturity alert}
+  - {id: ask_why_moved,      name: Asked why a holding moved}
+  - {id: view_exposure,      name: Viewed exposure breakdown}
+  - {id: read_house_view,    name: Read house view or research}
+  - {id: ask_cash,           name: Asked what to do with cash}
+  - {id: compare_products,   name: Compared products}
+  - {id: use_goal_planner,   name: Used the goal planner,                anchor: plan}
+  - {id: ask_education_ret,  name: Asked about education or retirement funding}
+  - {id: open_order_ticket,  name: Opened an order ticket}
+  - {id: request_rm,         name: Requested an RM call}
+  - {id: submit_order,       name: Submitted an order or e-signed,       anchor: transact}
+  - {id: idle_7d,            name: No activity for 7 days,               anchor: monitor_review}

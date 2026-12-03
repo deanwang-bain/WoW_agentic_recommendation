@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WoW hyper-personalization model: dashboard</title>
+<style>
+
+:root {
+  /* === Spacing — base-2 scale === */
+  --ds-space-01: 2px;
+  --ds-space-02: 4px;
+  --ds-space-03: 8px;
+  --ds-space-04: 16px;
+  --ds-space-05: 24px;
+  --ds-space-06: 32px;
+  --ds-space-07: 40px;
+  --ds-space-08: 48px;
+  --ds-space-09: 64px;
+  --ds-space-10: 80px;
+  --ds-space-11: 96px;
+  --ds-space-12: 160px;
+
+  /* === Type === */
+  --ds-font-sans: Arial, Helvetica, sans-serif;
+
+  /* === Primary colors === */
+  --ds-color-company-red:       #CC0000;
+  --ds-color-company-red-hover: #9D1B22;
+  --ds-color-black:             #121212;
+  --ds-color-white:             #FFFFFF;
+
+  /* === Text colors === */
+  --ds-text-black:    #000000;
+  --ds-text-dark:     #333333;
+  --ds-text-regular:  #717171;
+  --ds-text-body:     #616568;   /* color-card hex labels, secondary body */
+  --ds-text-helper:   #767676;   /* small-label helper text */
+  --ds-text-on-color: #FFFFFF;
+
+  /* === Neutral greys === */
+  --ds-gray-x-light:  #F9F9F9;   /* default input fill, subtle layer */
+  --ds-gray-light:    #ECECEC;   /* pill button border, dividers on tinted surfaces */
+  --ds-gray-medium:   #CCCCCC;
+  --ds-gray-dark:     #A3A3A3;
+  --ds-stroke:        #D8D8D8;   /* canonical card/divider stroke */
+
+  /* === Status / notification === */
+  --ds-success:       #07C29F;
+  --ds-success-light: #DAF2ED;
+  --ds-warning:       #F1C21B;
+  --ds-warning-light: #FEF7E8;
+  --ds-error:         #CC0000;   /* same hue as company red — pair with icon/label, never color alone */
+  --ds-error-light:   #F2DFD8;
+
+  /* === Surfaces & layers === */
+  --ds-background:        var(--ds-color-white);
+  --ds-background-hover:  rgba(0, 0, 0, 0.04);
+  --ds-layer-tinted:      var(--ds-gray-x-light);
+
+  /* === Card shadow (signature) === */
+  --ds-shadow-card: 0 14px 42px 0 rgba(8, 15, 52, 0.06);
+
+  /* === Layout offsets ===
+     Overridden locally when the artifact includes a top navigation bar
+     (e.g. set --ds-nav-height: 64px on :root). Used by the progress-bar
+     recipe to sit directly below the nav. */
+  --ds-nav-height: 0;
+
+  /* === Data-viz palette ===
+     For palette decisions, see references/charts.md. */
+
+  /* Company red — monochrome ramp (4 shades, light → dark) */
+  --ds-red-100: #FF6666;     /* ⚠️ Ramp-only — never standalone. See Color exception rules. */
+  --ds-red-200: #CC0000;   /* Company red — the HIGHLIGHT shade */
+  --ds-red-300: #990000;
+  --ds-red-400: #660000;
+
+  /* Beacon Violet — used in multi-series + diverging */
+  --ds-violet-100: #D5D6FF;   /* lightest lilac — common context/neutral series fill */
+  --ds-violet-200: #988FEC;
+  --ds-violet-300: #5E4ADC;   /* Beacon brand violet */
+
+  /* Expert Purple — anchors the dark end of diverging scales */
+  --ds-purple-100: #B4A2CB;
+  --ds-purple-200: #926F98;
+  --ds-purple-300: #4F0731;   /* Expert purple */
+
+  /* "Something to highlight" grey ramp (5 steps, light → dark) */
+  --ds-chart-gray-100: #D2D2D1;   /* lightest — default context fill on highlight charts */
+  --ds-chart-gray-200: #A5A5A4;
+  --ds-chart-gray-300: #777776;
+  --ds-chart-gray-400: #343432;
+  --ds-chart-gray-500: #000000;
+
+  /* Soft warm greys — RESERVED for "Other" segments and accent backgrounds */
+  --ds-other-100: #F2EEE9;
+  --ds-other-200: #DCD1C9;
+  --ds-other-300: #C6B3A8;
+
+  /* Diverging scale (Negative → Neutral → Positive), 7 steps.
+     ⚠️ Spectrum visualizations only — never as general series colors.
+     See Color exception rules. */
+  --ds-diverging-1: #4F0731;   /* Negative 1 — most negative (Expert purple) */
+  --ds-diverging-2: #7C4C76;
+  --ds-diverging-3: #A891BA;
+  --ds-diverging-4: #D5D6FF;   /* Neutral (lilac) */
+  --ds-diverging-5: #DDABD3;
+  --ds-diverging-6: #DD476D;
+  --ds-diverging-7: #FF0024;   /* Positive 1 — most positive */
+
+  /* === Exception color (opt-in only — see references/charts.md) === */
+  --ds-nps-red:        #CC0000;
+  --ds-nps-gray:       #979797;
+  --ds-nps-yellow:     #FFCC00;
+
+  /* === Surface modes === (see references/advanced-color.md for Expert Purple) */
+
+  /* Light mode (default) */
+  --ds-surface:           var(--ds-color-white);
+  --ds-surface-text:      var(--ds-text-dark);
+  --ds-surface-heading:   var(--ds-text-black);
+  --ds-surface-divider:   var(--ds-stroke);
+  --ds-surface-eyebrow:   var(--ds-color-company-red);
+}
+
+/* Expert Purple surface mode — opt in by setting data-surface="purple" on <body>. */
+[data-surface="purple"] {
+  --ds-surface:         #4F0731;
+  --ds-surface-text:    var(--ds-color-white);
+  --ds-surface-heading: var(--ds-color-white);
+  --ds-surface-divider: rgba(255, 255, 255, 0.15);
+  --ds-surface-eyebrow: var(--ds-color-white);
+  /* Consume the surface tokens here too — not only on html, body — so a region
+     works when data-surface="purple" is scoped to an inner element (e.g. a single
+     hero section on an otherwise white page), not just when it's on <body>. */
+  color: var(--ds-surface-text);
+  background: var(--ds-surface);
+}
+
+/* Apply base typography and surface tokens to the page. */
+html, body {
+  font-family: var(--ds-font-sans);
+  color: var(--ds-surface-text);
+  background: var(--ds-surface);
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+
+:root { box-sizing: border-box; color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 130px); }
+body { background: var(--ds-color-white); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 40; background: var(--ds-color-white); }
+.wrap { max-width: 1224px; margin: 0 auto; padding: 0 var(--ds-space-04); }
+@media (min-width: 640px) { .wrap { padding: 0 var(--ds-space-08); } }
+.eyebrow { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ds-surface-eyebrow); margin: 0 0 var(--ds-space-03); }
+h1 { font-size: 32px; line-height: 40px; margin: 0 0 var(--ds-space-03); color: var(--ds-text-black); }
+@media (min-width: 900px) { h1 { font-size: 36px; line-height: 43px; } }
+h2 { font-size: 21px; line-height: 28px; margin: 0 0 var(--ds-space-03); color: var(--ds-text-black); }
+@media (min-width: 900px) { h2 { font-size: 32px; line-height: 40px; } }
+h3 { font-size: 21px; line-height: 28px; margin: 0 0 var(--ds-space-03); color: var(--ds-text-black); }
+h4 { font-size: 18px; line-height: 26px; margin: 0 0 var(--ds-space-02); color: var(--ds-text-black); }
+p { margin: 0 0 var(--ds-space-03); }
+.lead { font-size: 18px; line-height: 28px; color: var(--ds-text-dark); max-width: 820px; }
+@media (min-width: 900px) { .lead { font-size: 21px; } }
+.small, .small p, .small li { font-size: 15px; line-height: 22px; }
+.muted { color: var(--ds-text-regular); }
+a { color: var(--ds-color-company-red); font-weight: 700; text-underline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--ds-color-company-red); outline-offset: 2px; }
+
+/* ---------- Sticky bar: steps ---------- */
+.ctl { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: var(--ds-color-white); border-bottom: 1px solid var(--ds-stroke); }
+.ctl-row { display: flex; align-items: center; gap: var(--ds-space-03) var(--ds-space-04); padding: var(--ds-space-03) 0; overflow-x: auto; scrollbar-width: none; }
+.ctl-row::-webkit-scrollbar { display: none; }
+.ctl .lab { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); flex-shrink: 0; }
+.title-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ds-space-04); padding-top: var(--ds-space-03); }
+.title-row b { font-size: 15px; line-height: 22px; color: var(--ds-text-black); }
+.title-row span { font-size: 13px; line-height: 18px; color: var(--ds-text-regular); white-space: nowrap; }
+.pills { display: flex; gap: var(--ds-space-03); flex-wrap: nowrap; }
+.ds-btn--pill { font-family: var(--ds-font-sans); font-size: 15px; font-weight: 700; line-height: 21px; padding: var(--ds-space-03) var(--ds-space-04); border-radius: 45px; border: 2px solid var(--ds-gray-light); background: var(--ds-color-white); color: var(--ds-color-company-red); min-height: 44px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.ds-btn--pill:hover, .ds-btn--pill[aria-pressed="true"] { background: var(--ds-color-company-red); border-color: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.stepper { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--ds-stroke); }
+.stepper::-webkit-scrollbar { display: none; }
+.stepper button { font-family: var(--ds-font-sans); font-size: 15px; line-height: 21px; font-weight: 700; color: var(--ds-text-regular); background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px var(--ds-space-04) 9px; min-height: 48px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.stepper button:hover { color: var(--ds-text-black); }
+.stepper button[aria-current="true"] { color: var(--ds-text-black); border-bottom-color: var(--ds-color-company-red); }
+.stepper .num { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; font-size: 13px; margin-right: 6px; border: 1.5px solid currentColor; }
+.stepper button[aria-current="true"] .num { background: var(--ds-color-company-red); border-color: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+
+/* ---------- Pages ---------- */
+.page { padding: var(--ds-space-06) 0 var(--ds-space-08); }
+.page-head { border-bottom: 1px solid var(--ds-color-company-red); padding-bottom: var(--ds-space-04); margin-bottom: var(--ds-space-05); }
+.page-head h2 .topic { color: var(--ds-color-company-red); }
+.page-head p { margin: var(--ds-space-03) 0 0; }
+.io { display: grid; grid-template-columns: 1fr; border-top: 1px solid var(--ds-stroke); border-bottom: 1px solid var(--ds-stroke); margin-bottom: var(--ds-space-06); }
+@media (min-width: 900px) { .io { grid-template-columns: 1fr 1fr 1fr; } .io > div + div { border-left: 1px solid var(--ds-stroke); } }
+.io > div { padding: var(--ds-space-03) var(--ds-space-04); }
+@media (max-width: 899px) { .io > div + div { border-top: 1px solid var(--ds-stroke); } }
+.io .k { display: block; font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); }
+.io .v { display: block; font-size: 15px; line-height: 22px; color: var(--ds-text-black); }
+.pager { display: flex; justify-content: space-between; gap: var(--ds-space-04); margin-top: var(--ds-space-08); padding-top: var(--ds-space-04); border-top: 1px solid var(--ds-stroke); }
+.colhead { font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); padding-bottom: var(--ds-space-03); border-bottom: 1px solid var(--ds-color-black); margin: 0 0 var(--ds-space-04); }
+.g { display: grid; gap: var(--ds-space-05); grid-template-columns: 1fr; }
+@media (min-width: 900px) { .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g-73 { grid-template-columns: 7fr 5fr; } .g-46 { grid-template-columns: 4fr 6fr; } .g-64 { grid-template-columns: 6fr 4fr; } }
+.block { margin-top: var(--ds-space-06); }
+.ds-card { background: var(--ds-color-white); border: 1px solid var(--ds-stroke); border-radius: 4px; box-shadow: var(--ds-shadow-card); padding: var(--ds-space-04); }
+.demo { background: var(--ds-gray-x-light); padding: var(--ds-space-05) var(--ds-space-04); }
+@media (min-width: 640px) { .demo { padding: var(--ds-space-05); } }
+.panel { background: var(--ds-color-white); border: 1px solid var(--ds-stroke); padding: var(--ds-space-04); }
+.ruletag { display: inline-block; font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px var(--ds-space-03); background: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.read { font-size: 15px; line-height: 22px; color: var(--ds-text-dark); border-left: 4px solid var(--ds-color-company-red); background: var(--ds-color-white); padding: var(--ds-space-03) var(--ds-space-04); margin: 0 0 var(--ds-space-05); }
+.read b { color: var(--ds-text-black); }
+.ds-btn { font-family: var(--ds-font-sans); font-size: 14px; font-weight: 700; line-height: 16px; text-transform: uppercase; padding: 0 var(--ds-space-05); border: 1px solid transparent; border-radius: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-height: 56px; }
+.ds-btn--red { background: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.ds-btn--red:hover { background: var(--ds-color-company-red-hover); }
+.ds-btn--white { background: var(--ds-color-white); color: var(--ds-color-company-red); border-color: var(--ds-stroke); }
+.ds-btn--white:hover { background: var(--ds-color-company-red-hover); color: var(--ds-text-on-color); border-color: var(--ds-color-company-red-hover); }
+.ds-btn:disabled { background: var(--ds-gray-light); color: var(--ds-text-regular); border-color: var(--ds-gray-light); cursor: default; }
+.btnrow { display: flex; flex-wrap: wrap; gap: var(--ds-space-03); margin-bottom: var(--ds-space-04); }
+.switch { display: inline-flex; align-items: center; gap: var(--ds-space-03); font-size: 15px; line-height: 22px; color: var(--ds-text-dark); min-height: 44px; cursor: pointer; }
+.switch input { width: 20px; height: 20px; accent-color: var(--ds-color-company-red); }
+details { margin-top: var(--ds-space-05); }
+summary { cursor: pointer; font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); min-height: 44px; display: flex; align-items: center; gap: var(--ds-space-03); list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+"; display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border: 1.5px solid var(--ds-color-black); font-size: 18px; line-height: 1; flex-shrink: 0; }
+details[open] > summary::before { content: "−"; }
+
+/* ---------- Tags ---------- */
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; font-weight: 700; padding: 1px var(--ds-space-03); border: 1px solid var(--ds-stroke); color: var(--ds-text-dark); background: var(--ds-color-white); white-space: nowrap; vertical-align: middle; }
+.tag--rule { background: var(--ds-violet-100); border-color: var(--ds-violet-100); color: var(--ds-text-black); }
+.tag--ml { background: var(--ds-purple-100); border-color: var(--ds-purple-100); color: var(--ds-text-black); }
+.tag--genai { background: var(--ds-other-200); border-color: var(--ds-other-200); color: var(--ds-text-black); }
+.tag--stated { background: var(--ds-color-white); border-color: var(--ds-gray-dark); color: var(--ds-text-black); }
+.tag--block { background: var(--ds-color-company-red); border-color: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.tag--route { border-color: var(--ds-color-black); color: var(--ds-text-black); }
+.tag--down { border-style: dashed; border-color: var(--ds-gray-dark); }
+.tag--pick { background: var(--ds-color-black); border-color: var(--ds-color-black); color: var(--ds-text-on-color); }
+.tag svg { width: 12px; height: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--ds-space-03) var(--ds-space-05); font-size: 15px; line-height: 22px; color: var(--ds-text-dark); margin: var(--ds-space-03) 0; align-items: center; }
+.legend .sw { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; margin-right: var(--ds-space-03); }
+
+/* ---------- Bars ---------- */
+.bars { display: grid; gap: var(--ds-space-04); }
+.bar-label { display: flex; justify-content: space-between; gap: var(--ds-space-03); font-size: 15px; line-height: 22px; color: var(--ds-text-dark); flex-wrap: wrap; align-items: center; }
+.bar-track { height: 14px; background: var(--ds-gray-x-light); margin-top: 2px; display: flex; }
+.bar-fill { height: 100%; background: var(--ds-chart-gray-100); transition: width 250ms; }
+.bar-fill.hl { background: var(--ds-red-200); }
+.bar-val { font-weight: 700; color: var(--ds-text-black); font-variant-numeric: tabular-nums; }
+.ev { font-size: 13px; line-height: 18px; color: var(--ds-text-regular); display: block; margin-top: 2px; }
+.seg1 { background: var(--ds-red-100); } .seg2 { background: var(--ds-red-200); } .seg3 { background: var(--ds-red-400); }
+
+/* Goal tree (step 1) */
+.goal { padding: var(--ds-space-04) 0; border-top: 1px solid var(--ds-stroke); }
+.goal:first-child { border-top: 0; padding-top: 0; }
+.goal .gh { display: grid; grid-template-columns: 1fr auto; gap: var(--ds-space-03); align-items: center; }
+.goal .gn { font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); display: flex; gap: var(--ds-space-03); align-items: center; flex-wrap: wrap; }
+.goal .gaps { margin: var(--ds-space-03) 0 0 var(--ds-space-05); padding-left: var(--ds-space-04); border-left: 2px solid var(--ds-stroke); display: grid; gap: var(--ds-space-03); }
+.goal .nogap { font-size: 15px; line-height: 22px; color: var(--ds-text-regular); }
+
+/* ---------- Tables ---------- */
+.scroll-x { overflow-x: auto; }
+.ds-table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 22px; }
+.ds-table th { text-align: left; font-weight: 700; padding: var(--ds-space-03) var(--ds-space-04) var(--ds-space-03) 0; border-bottom: 1px solid var(--ds-color-black); color: var(--ds-text-black); vertical-align: bottom; }
+.ds-table td { padding: var(--ds-space-03) var(--ds-space-04) var(--ds-space-03) 0; border-bottom: 1px solid var(--ds-stroke); color: var(--ds-text-dark); vertical-align: top; }
+.ds-table td.lab { font-weight: 700; color: var(--ds-text-black); }
+.ds-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ds-table tr.cur td { background: var(--ds-gray-x-light); color: var(--ds-text-black); font-weight: 700; }
+.ds-table tr.cur td:first-child { box-shadow: inset 4px 0 0 var(--ds-color-company-red); padding-left: var(--ds-space-03); }
+
+/* Heatmap */
+.hm { border-collapse: separate; border-spacing: 3px; font-size: 13px; line-height: 16px; }
+.hm th { font-weight: 700; color: var(--ds-text-dark); text-align: center; padding: 4px; vertical-align: bottom; min-width: 64px; }
+.hm th.on { color: var(--ds-text-black); box-shadow: inset 0 -3px 0 var(--ds-color-company-red); }
+.hm td { text-align: center; padding: 6px 4px; min-width: 64px; font-variant-numeric: tabular-nums; }
+.hm td.rl { text-align: left; font-weight: 700; color: var(--ds-text-black); white-space: nowrap; padding-right: var(--ds-space-03); }
+.h0 { background: var(--ds-gray-x-light); color: var(--ds-text-regular); }
+.h1 { background: var(--ds-red-100); color: var(--ds-text-black); }
+.h2 { background: var(--ds-red-200); color: var(--ds-text-on-color); }
+.h3 { background: var(--ds-red-300); color: var(--ds-text-on-color); }
+.h4 { background: var(--ds-red-400); color: var(--ds-text-on-color); }
+
+/* Product path (step 3) */
+.path { display: grid; grid-template-columns: 1fr; gap: var(--ds-space-02); align-items: stretch; }
+@media (min-width: 900px) { .path { grid-template-columns: 1fr auto 1.3fr auto 1.6fr; } }
+.path .lvl { border: 1px solid var(--ds-stroke); background: var(--ds-color-white); padding: var(--ds-space-03) var(--ds-space-04); }
+.path .lvl .k { display: block; font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); }
+.path .lvl .t { display: block; font-size: 16px; line-height: 24px; font-weight: 700; color: var(--ds-text-black); }
+.path .lvl.sku { border: 2px solid var(--ds-color-black); }
+.path .arr { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; padding: 0 var(--ds-space-02); }
+.path .arr::before { content: "↓"; }
+@media (min-width: 900px) { .path .arr::before { content: "→"; } }
+.pathwrap { padding: var(--ds-space-04) 0; border-top: 1px solid var(--ds-stroke); }
+.pathwrap:first-child { border-top: 0; padding-top: 0; }
+.ph { display: grid; gap: var(--ds-space-04); grid-template-columns: 1fr; }
+@media (min-width: 640px) { .ph { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1100px) { .ph { grid-template-columns: repeat(3, 1fr); } }
+.ac h4 { display: flex; justify-content: space-between; gap: 8px; }
+.fam { border-top: 1px solid var(--ds-stroke); padding: var(--ds-space-03) 0 var(--ds-space-03) var(--ds-space-03); }
+.fam.rec { box-shadow: inset 4px 0 0 var(--ds-color-company-red); }
+.fam .fn { font-size: 15px; line-height: 22px; font-weight: 700; color: var(--ds-text-black); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fam.mute .fn { color: var(--ds-text-regular); font-weight: 400; }
+.fam ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 20px; color: var(--ds-text-regular); }
+.fam li.sel { color: var(--ds-text-black); font-weight: 700; }
+
+/* Stage model */
+.hub { max-width: 440px; margin: 0 auto; }
+.hub svg { width: 100%; height: auto; display: block; }
+.hub text { font-family: var(--ds-font-sans); font-size: 13px; }
+.events { list-style: none; margin: 0; padding: 0; }
+.events li { display: grid; grid-template-columns: 28px 1fr auto; gap: var(--ds-space-03); align-items: start; padding: var(--ds-space-03) 0; border-bottom: 1px solid var(--ds-stroke); font-size: 15px; line-height: 22px; color: var(--ds-text-regular); }
+.events li.done { color: var(--ds-text-dark); }
+.events li.cur { color: var(--ds-text-black); font-weight: 700; }
+.events .n { font-weight: 700; color: var(--ds-text-helper); }
+.nba { border-left: 4px solid var(--ds-color-company-red); background: var(--ds-color-white); padding: var(--ds-space-04); }
+.nba .q { font-size: 18px; line-height: 26px; color: var(--ds-text-black); margin: var(--ds-space-03) 0; }
+
+/* ---------- Methodology diagram ---------- */
+.method { display: grid; grid-template-columns: 1fr; gap: var(--ds-space-04); }
+@media (min-width: 1000px) { .method { grid-template-columns: 1fr 40px 220px; align-items: center; } }
+.lanes { display: grid; gap: var(--ds-space-05); }
+.lane-lab { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); margin-bottom: var(--ds-space-03); }
+.mrow { display: flex; flex-direction: column; gap: 0; }
+@media (min-width: 1000px) { .mrow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr auto 1fr auto 1fr; align-items: stretch; } .mrow .wide { grid-column: 3 / 10; } }
+.mnode { flex: 1; text-align: left; font-family: var(--ds-font-sans); background: var(--ds-color-white); border: 1px solid var(--ds-stroke); padding: var(--ds-space-03); cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mnode:hover { border-color: var(--ds-color-company-red); }
+.mnode.out { border: 2px solid var(--ds-color-black); }
+.mnode.plain { cursor: default; background: var(--ds-gray-x-light); border-color: var(--ds-gray-x-light); }
+.mnode.plain:hover { border-color: var(--ds-gray-x-light); }
+.mnode .st { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ds-color-company-red); }
+.mnode .t { font-size: 15px; line-height: 21px; font-weight: 700; color: var(--ds-text-black); }
+.mnode .d { font-size: 13px; line-height: 18px; color: var(--ds-text-dark); }
+.mnode .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 4px; }
+.marr { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; line-height: 24px; padding: 2px 0; flex: 0 0 auto; }
+.marr::before { content: "↓"; }
+@media (min-width: 1000px) { .marr { padding: 0 4px; } .marr::before { content: "→"; } }
+.join { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; }
+.join::before { content: "↓"; }
+@media (min-width: 1000px) { .join::before { content: "→"; } }
+.loop { margin-top: var(--ds-space-04); border: 1px dashed var(--ds-gray-dark); padding: var(--ds-space-03) var(--ds-space-04); font-size: 15px; line-height: 22px; color: var(--ds-text-dark); }
+.loop b { color: var(--ds-text-black); }
+.idea { border-top: 3px solid var(--ds-color-black); padding-top: var(--ds-space-03); }
+.idea p { font-size: 15px; line-height: 22px; color: var(--ds-text-dark); }
+footer { border-top: 1px solid var(--ds-stroke); padding: var(--ds-space-05) 0 var(--ds-space-08); }
+
+/* ---------- v1.2 additions ---------- */
+.stepper button { padding-left: var(--ds-space-03); padding-right: var(--ds-space-03); }
+.stepper { display: block; overflow: visible; }
+.stepper .srow { display: flex; overflow-x: auto; scrollbar-width: none; }
+.stepper .srow::-webkit-scrollbar { display: none; }
+.stepper .srow + .srow { border-top: 1px solid var(--ds-gray-light); }
+.stepper .srow.top button { min-height: 44px; padding-top: 10px; padding-bottom: 7px; }
+.mg .cell.gx { box-shadow: inset 4px 0 0 var(--ds-other-300); padding-left: var(--ds-space-04); }
+.mg .cell .tag--genai { margin-bottom: 4px; }
+/* Rules and ML engines drawn as parallel tracks that merge into the output */
+.lanes2 { display: grid; gap: var(--ds-space-03); grid-template-columns: 1fr 1fr; margin-bottom: var(--ds-space-06); align-items: stretch; }
+.lanes2 > .lane.r { grid-column: 1; grid-row: 1; }
+.lanes2 > .lane.m, .lanes2 > .lane.g { grid-column: 2; grid-row: 1; }
+.lanes2 > .lanearr { grid-column: 1 / 3; grid-row: 2; }
+.lanes2 > .lane.out { grid-column: 1 / 3; grid-row: 3; }
+@media (min-width: 900px) {
+  .lanes2 { grid-template-columns: 2fr 40px 1fr; row-gap: var(--ds-space-03); column-gap: 0; }
+  .lanes2 > .lane.r { grid-column: 1; grid-row: 1; }
+  .lanes2 > .lane.m, .lanes2 > .lane.g { grid-column: 1; grid-row: 2; }
+  .lanes2 > .lanearr { grid-column: 2; grid-row: 1 / 3; box-shadow: inset 2px 0 0 var(--ds-color-black); margin: var(--ds-space-04) 0; }
+  .lanes2 > .lane.out { grid-column: 3; grid-row: 1 / 3; display: flex; flex-direction: column; justify-content: center; }
+}
+.lane { border: 1px solid var(--ds-stroke); background: var(--ds-color-white); padding: var(--ds-space-04); }
+.lane.r { box-shadow: inset 4px 0 0 var(--ds-violet-200); }
+.lane.m { box-shadow: inset 4px 0 0 var(--ds-purple-200); }
+.lane.g { box-shadow: inset 4px 0 0 var(--ds-other-300); }
+.lane.out { border: 2px solid var(--ds-color-black); }
+.lane p { font-size: 15px; line-height: 22px; color: var(--ds-text-dark); margin: var(--ds-space-03) 0 0; }
+.lane .k { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); }
+.lanearr { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; }
+.rrow { display: grid; grid-template-columns: 1fr 128px; gap: var(--ds-space-04); align-items: center; }
+.rrow .rtag { display: flex; align-items: center; }
+.rrow.rh { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); }
+@media (max-width: 639px) { .rrow { grid-template-columns: 1fr 100px; gap: var(--ds-space-03); } }
+.lanearr::before { content: "↓"; }
+@media (min-width: 900px) { .lanearr::before { content: "→"; } }
+.parallel { font-size: 13px; line-height: 18px; color: var(--ds-text-helper); font-weight: 700; text-transform: uppercase; margin: 0 0 var(--ds-space-03); }
+.excust { border-top: 3px solid var(--ds-color-black); padding-top: var(--ds-space-04); margin-top: var(--ds-space-04); }
+.excust .exh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-03) var(--ds-space-04); margin-bottom: var(--ds-space-04); }
+.excust .exh h3 { margin: 0; }
+.custpick { display: flex; flex-wrap: wrap; gap: var(--ds-space-03); }
+.custpick .ds-btn--pill { flex-shrink: 0; }
+@media (max-width: 899px) { .custpick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; } .custpick::-webkit-scrollbar { display: none; } }
+.prof { display: grid; gap: var(--ds-space-05); grid-template-columns: 1fr; }
+@media (min-width: 900px) { .prof { grid-template-columns: 1fr 1fr 1.4fr; } }
+.kv { margin: 0; }
+.kv div { display: grid; grid-template-columns: 1fr; gap: 2px; padding: var(--ds-space-03) 0; border-top: 1px solid var(--ds-stroke); }
+.kv div:first-child { border-top: 0; padding-top: 0; }
+.kv dt { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ds-text-helper); text-transform: uppercase; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.kv dd { margin: 0; font-size: 15px; line-height: 22px; color: var(--ds-text-dark); }
+.seg { display: grid; gap: var(--ds-space-03); grid-template-columns: 1fr; margin-top: var(--ds-space-05); }
+@media (min-width: 900px) { .seg { grid-template-columns: 1fr 1fr; } }
+.seg > div { border: 1px solid var(--ds-stroke); padding: var(--ds-space-04); background: var(--ds-color-white); }
+.seg .t { display: block; font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); margin-top: 4px; }
+.prio { font-size: 13px; line-height: 18px; font-weight: 700; padding: 1px var(--ds-space-03); border: 1px solid var(--ds-color-black); color: var(--ds-text-black); }
+.prio.hi { background: var(--ds-color-company-red); border-color: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.cat { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); display: block; }
+/* Overview grid: steps across, rules and ML engines in parallel */
+.mg { display: grid; gap: var(--ds-space-02); grid-template-columns: 1fr; }
+@media (min-width: 1000px) {
+  .mg { grid-template-columns: 120px repeat(6, 1fr); gap: var(--ds-space-03); }
+  .mg > [style*="--c"] { grid-column: var(--c); grid-row: var(--r); }
+}
+.mg .rl { display: none; }
+@media (min-width: 1000px) { .mg .rl { display: flex; align-items: center; font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); } }
+.mg .hd { text-align: left; font-family: var(--ds-font-sans); background: none; border: 0; border-bottom: 2px solid var(--ds-color-black); padding: var(--ds-space-03) 0; cursor: pointer; font-size: 15px; line-height: 21px; font-weight: 700; color: var(--ds-text-black); min-height: 44px; }
+.mg .hd:hover { color: var(--ds-color-company-red); }
+.mg .hd .n { color: var(--ds-color-company-red); margin-right: 4px; }
+@media (max-width: 999px) { .mg .hd { margin-top: var(--ds-space-04); } }
+.mg .cell { border: 1px solid var(--ds-stroke); background: var(--ds-color-white); padding: var(--ds-space-03); font-size: 13px; line-height: 18px; color: var(--ds-text-dark); }
+.mg .cell.r { box-shadow: inset 4px 0 0 var(--ds-violet-200); padding-left: var(--ds-space-04); }
+.mg .cell.m { box-shadow: inset 4px 0 0 var(--ds-purple-200); padding-left: var(--ds-space-04); }
+.mg .cell.o { border: 2px solid var(--ds-color-black); font-weight: 700; color: var(--ds-text-black); }
+.mg .cell .ml { display: inline-block; margin-bottom: 4px; }
+@media (min-width: 1000px) { .mg .cell .ml { display: none; } }
+.mg .arrow { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; }
+.mg .arrow::before { content: "↓"; }
+@media (min-width: 1000px) { .mg .arrow::before { content: "→"; } }
+.mg .nba-n { border: 2px solid var(--ds-color-black); background: var(--ds-color-white); padding: var(--ds-space-04); text-align: left; font-family: var(--ds-font-sans); cursor: pointer; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.mg .nba-n:hover { border-color: var(--ds-color-company-red); }
+.mg .nba-n .t { font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); }
+.mg .nba-n .d { font-size: 13px; line-height: 18px; color: var(--ds-text-dark); }
+
+/* ---------- v1.3: four views per step ---------- */
+.vlabel { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ds-text-black); display: flex; align-items: center; gap: var(--ds-space-03); margin: 0 0 var(--ds-space-04); }
+.vnum { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; background: var(--ds-color-black); color: var(--ds-text-on-color); font-size: 12px; letter-spacing: 0; flex-shrink: 0; }
+.view { border-top: 3px solid var(--ds-color-black); padding-top: var(--ds-space-04); margin-top: var(--ds-space-07); }
+.excust { margin-top: var(--ds-space-07); }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ds-stroke); border-bottom: 1px solid var(--ds-stroke); background: var(--ds-color-white); align-self: start; }
+.kpis > div { padding: var(--ds-space-04); border-right: 1px solid var(--ds-stroke); }
+.kpis > div:nth-child(2n) { border-right: 0; }
+.kpis.k1 { grid-template-columns: 1fr; }
+.kpis.k1 > div { border-right: 0; border-bottom: 1px solid var(--ds-stroke); }
+.kpis.k1 > div:last-child { border-bottom: 0; }
+@media (min-width: 900px) { .kpis.k4 { grid-template-columns: repeat(4, 1fr); } .kpis.k4 > div { border-right: 1px solid var(--ds-stroke); } .kpis.k4 > div:last-child { border-right: 0; } }
+@media (max-width: 899px) { .kpis.k4 > div:nth-child(-n+2) { border-bottom: 1px solid var(--ds-stroke); } }
+.kpis .l { display: block; font-size: 13px; line-height: 18px; color: var(--ds-text-regular); }
+.kpis .v { display: block; font-size: 32px; line-height: 40px; font-weight: 700; color: var(--ds-text-black); }
+.kpis .s { display: block; font-size: 13px; line-height: 18px; color: var(--ds-text-dark); }
+.code { font-family: var(--ds-font-sans); font-size: 13px; line-height: 20px; color: var(--ds-text-dark); white-space: pre-wrap; word-break: break-word; background: var(--ds-gray-x-light); border: 1px solid var(--ds-stroke); padding: var(--ds-space-04); margin: 0; max-height: 380px; overflow: auto; }
+.bar-fill.vi { background: var(--ds-violet-200); }
+.bar-track .sp { height: 100%; flex-shrink: 0; }
+.checks > div { display: flex; gap: var(--ds-space-03); align-items: flex-start; font-size: 15px; line-height: 22px; padding: var(--ds-space-03) 0; border-bottom: 1px solid var(--ds-stroke); color: var(--ds-text-dark); }
+.checks svg { flex-shrink: 0; margin-top: 3px; }
+
+/* ---------- v1.4: foldable sections ---------- */
+details.fold { border-top: 3px solid var(--ds-color-black); margin-top: var(--ds-space-06); padding-top: var(--ds-space-02); }
+details.fold > summary { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ds-text-black); gap: var(--ds-space-03); margin: 0; }
+details.fold > summary::before { width: 22px; height: 22px; font-size: 16px; }
+details.fold[open] > summary { margin-bottom: var(--ds-space-04); }
+details.fold .excust { border-top: 0; margin-top: 0; padding-top: 0; }
+details.sub { margin-top: var(--ds-space-04); }
+details.sub > summary { font-size: 15px; line-height: 22px; }
+a.ref { color: var(--ds-color-company-red); font-weight: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a.ref:hover { color: var(--ds-color-company-red-hover); }
+.mcard { margin-bottom: var(--ds-space-05); }
+.mcard .k { color: var(--ds-color-company-red); }
+@media (min-width: 900px) { .kpis.k3 { grid-template-columns: repeat(3, 1fr); } .kpis.k3 > div { border-right: 1px solid var(--ds-stroke); border-bottom: 1px solid var(--ds-stroke); } .kpis.k3 > div:nth-child(3n) { border-right: 0; } .kpis.k3 > div:nth-last-child(-n+3) { border-bottom: 0; } }
+
+/* ---------- Dashboard additions ---------- */
+.title-row { flex-wrap: wrap; row-gap: 2px; }
+.title-row span { white-space: normal; }
+.g > * { min-width: 0; }
+
+.ds-select { font-family: var(--ds-font-sans); font-size: 15px; line-height: 22px; color: var(--ds-text-black); background: var(--ds-color-white); border: 1px solid var(--ds-gray-dark); border-radius: 0; padding: 10px 40px 10px 12px; min-height: 44px; appearance: none; -webkit-appearance: none; cursor: pointer; max-width: 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23CC0000' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.ds-select:focus-visible { outline: 2px solid var(--ds-color-company-red); outline-offset: 2px; }
+.pickrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-03) var(--ds-space-04); margin-bottom: var(--ds-space-04); }
+.pickrow label { font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); }
+.st-ok { background: var(--ds-success); color: var(--ds-text-on-color); }
+.st-part { background: var(--ds-warning); color: var(--ds-text-black); }
+.st-miss { background: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.pair { display: grid; grid-template-columns: 1fr; gap: 3px; }
+.pair .bar-track { height: 10px; }
+.sim { border: 1px dashed var(--ds-gray-dark); padding: var(--ds-space-04); background: var(--ds-color-white); }
+.evtbl td .mini { display: inline-block; height: 8px; background: var(--ds-chart-gray-100); vertical-align: middle; margin-right: 6px; }
+.evtbl tr.now td { background: var(--ds-red-100); }
+</style>
+</head>
+<body>
+<div class="ctl">
+  <div class="wrap"><div class="title-row" style="padding-bottom:var(--ds-space-02)"><b>WoW hyper-personalization model · dashboard</b><span id="runTag"></span></div></div>
+  <div class="wrap"><nav class="stepper" id="stepper" aria-label="Tabs"></nav></div>
+</div>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap"><p class="small muted">Illustrative, synthetic data. Every number on this page comes from the run’s export; the dashboard computes nothing. Sections marked “simulation only” use the simulator’s truth, which the models never see.</p></div></footer>
+
+<script type="application/json" id="dash-data">{"meta": {"run_id": "sample", "seed": 20261203, "generated_at": "2026-12-03", "illustrative": true, "note": "Sample data so the template renders before the pipeline runs. Replace with exports/dashboard_data.json.", "counts": {"customers": 20000, "l1": 9, "l2": 19, "l3": 24, "app_events": 1840000, "decisions": 312000}}, "taxonomy": {"goals": [{"id": "wealth_accumulation", "name": "Wealth accumulation", "category": "Investment"}, {"id": "regular_income", "name": "Regular income", "category": "Investment"}, {"id": "capital_preservation", "name": "Capital preservation", "category": "Investment"}, {"id": "retirement", "name": "Retirement", "category": "Investment"}, {"id": "education_milestones", "name": "Education and milestones", "category": "Investment"}, {"id": "life_protection", "name": "Life and mortgage protection", "category": "Protection"}, {"id": "legacy", "name": "Legacy", "category": "Legacy"}], "concerns": [{"id": "idle_cash", "name": "Too much idle cash", "goal": "wealth_accumulation"}, {"id": "concentration", "name": "Too concentrated", "goal": "capital_preservation"}, {"id": "risk_above_profile", "name": "More risk than intended", "goal": "capital_preservation"}, {"id": "income_shortfall", "name": "Not enough income", "goal": "regular_income"}, {"id": "maturity_coming", "name": "Large maturity coming up", "goal": "regular_income"}, {"id": "retirement_short", "name": "Retirement may be underfunded", "goal": "retirement"}, {"id": "protection_short", "name": "Family under-protected", "goal": "life_protection"}, {"id": "currency_mismatch", "name": "Future costs in another currency", "goal": "education_milestones"}, {"id": "legacy_unplanned", "name": "No plan to pass on wealth", "goal": "legacy"}, {"id": "spread_across_banks", "name": "Wealth spread across banks", "goal": "wealth_accumulation"}], "stages": [{"id": "monitor_review", "name": "Monitor and review"}, {"id": "plan", "name": "Plan"}, {"id": "understand", "name": "Understand"}, {"id": "optimize", "name": "Optimize"}, {"id": "transact", "name": "Transact"}], "segments": [{"id": "accumulator", "name": "Self-directed accumulator"}, {"id": "delegator", "name": "Income-seeking delegator"}, {"id": "planner", "name": "Planner who checks before acting"}, {"id": "preserver", "name": "Legacy-focused preserver"}, {"id": "trader", "name": "Active self-directed trader"}], "l1": [{"id": "deposits", "name": "Deposits"}, {"id": "fx", "name": "FX"}, {"id": "metals", "name": "Metals"}, {"id": "bonds", "name": "Bonds"}, {"id": "equities", "name": "Equities"}, {"id": "multi_asset", "name": "Multi-asset"}, {"id": "structured", "name": "Structured"}, {"id": "insurance", "name": "Insurance"}, {"id": "services", "name": "Planning services"}], "l2": [{"id": "fd_ladder", "name": "Fixed deposit ladder", "l1": "deposits"}, {"id": "mca", "name": "Multi-currency account", "l1": "fx"}, {"id": "dci", "name": "Dual-currency investment", "l1": "fx"}, {"id": "gold_account", "name": "Gold savings account", "l1": "metals"}, {"id": "gold_etf", "name": "Gold ETF", "l1": "metals"}, {"id": "sd_bond_fund", "name": "Short-duration bond fund", "l1": "bonds"}, {"id": "bond_ladder", "name": "Bond ladder", "l1": "bonds"}, {"id": "single_bonds", "name": "Single bonds", "l1": "bonds"}, {"id": "global_eq_fund", "name": "Global quality equity fund", "l1": "equities"}, {"id": "asia_income_eq", "name": "Asia income equity fund", "l1": "equities"}, {"id": "income_multi", "name": "Income multi-asset fund", "l1": "multi_asset"}, {"id": "balanced_fund", "name": "Balanced fund", "l1": "multi_asset"}, {"id": "cp_note", "name": "Capital-protected note", "l1": "structured"}, {"id": "autocall_note", "name": "Autocallable note", "l1": "structured"}, {"id": "term_life", "name": "Term life cover", "l1": "insurance"}, {"id": "retirement_plan", "name": "Retirement income plan", "l1": "insurance"}, {"id": "whole_life_legacy", "name": "Whole life with legacy rider", "l1": "insurance"}, {"id": "estate_referral", "name": "Estate planning referral", "l1": "services"}, {"id": "consolidation", "name": "Account consolidation", "l1": "services"}], "l3": [{"id": "fd_sgd_3612", "name": "SGD 3-6-12 month ladder", "l2": "fd_ladder"}, {"id": "mca_gbp", "name": "GBP account", "l2": "mca"}, {"id": "sdb_sgd", "name": "SGD short-duration bond fund", "l2": "sd_bond_fund"}, {"id": "bl_sgd_govt", "name": "SGD government bond ladder, 2–5 years", "l2": "bond_ladder"}, {"id": "geq_quality", "name": "Global quality equity fund", "l2": "global_eq_fund"}, {"id": "glb_income", "name": "Global income fund", "l2": "income_multi"}, {"id": "glb_balanced", "name": "Global balanced fund", "l2": "balanced_fund"}, {"id": "tl_20y", "name": "Term life, 20 years", "l2": "term_life"}, {"id": "rip_65", "name": "Retirement income plan, payouts from 65", "l2": "retirement_plan"}, {"id": "cpn_2y_glb", "name": "2-year capital-protected note on global equities", "l2": "cp_note"}], "events": [{"id": "open_overview", "name": "Opened portfolio overview"}, {"id": "open_alert", "name": "Opened a market or maturity alert"}, {"id": "ask_why_moved", "name": "Asked why a holding moved"}, {"id": "view_exposure", "name": "Viewed exposure breakdown"}, {"id": "read_house_view", "name": "Read house view or research"}, {"id": "ask_cash", "name": "Asked what to do with cash"}, {"id": "compare_products", "name": "Compared products"}, {"id": "use_goal_planner", "name": "Used the goal planner"}, {"id": "ask_education_ret", "name": "Asked about education or retirement funding"}, {"id": "open_order_ticket", "name": "Opened an order ticket"}, {"id": "request_rm", "name": "Requested an RM call"}, {"id": "submit_order", "name": "Submitted an order or e-signed"}, {"id": "idle_7d", "name": "No activity for 7 days"}]}, "world": {"segment_share": {"accumulator": 0.25, "delegator": 0.2, "planner": 0.2, "preserver": 0.15, "trader": 0.2}, "concern_prevalence": {"idle_cash": 0.38, "concentration": 0.31, "risk_above_profile": 0.19, "income_shortfall": 0.27, "maturity_coming": 0.18, "retirement_short": 0.33, "protection_short": 0.36, "currency_mismatch": 0.14, "legacy_unplanned": 0.12, "spread_across_banks": 0.21}, "l2_takeup": {"term_life": {"raw": 0.12, "resolved": 0.09}, "sd_bond_fund": {"raw": 0.15, "resolved": 0.1}, "bond_ladder": {"raw": 0.09, "resolved": 0.07}, "income_multi": {"raw": 0.11, "resolved": 0.07}, "mca": {"raw": 0.06, "resolved": 0.05}, "dci": {"raw": 0.1, "resolved": 0.02}, "autocall_note": {"raw": 0.08, "resolved": 0.01}, "balanced_fund": {"raw": 0.09, "resolved": 0.06}, "retirement_plan": {"raw": 0.07, "resolved": 0.06}, "consolidation": {"raw": 0.04, "resolved": 0.04}}, "stage_occupancy": {"monitor_review": 0.62, "plan": 0.09, "understand": 0.13, "optimize": 0.11, "transact": 0.05}}, "customers": [{"id": "C-10482", "label": "Accumulator, 34", "summary": "Tech professional, new parent; salary credits growing, large cash balance, employer stock held. Risk profile 4; CKA not done; investable cash S$180,000.", "profile": {"demographics": [["Age", "34", "rule", null], ["Life stage", "Married, one child under 2", "rule", null], ["Residence", "Singapore", "rule", null]], "relationship": [["Tier and tenure", "Premier, 6 years", "rule", null], ["Products held", "Salary account, credit card, unit trusts, shares", "rule", null], ["RM coverage", "Premier team", "rule", null]], "behaviors": [["Lifestyle and values", "High spend on travel and dining", "ml", 0.76], ["Family values", "New parent: childcare and baby spending", "ml", 0.82], ["Risk tolerance", "Risk profile 4, growth", "rule", null], ["Financial literacy", "Trades funds online; reads research", "ml", 0.7], ["Tech savviness", "Uses the app daily", "rule", null]]}, "segment": {"rule": "Premier · young family", "ai": "accumulator", "ai_conf": 0.81, "membership": {"accumulator": 0.81, "delegator": 0.03, "planner": 0.09, "preserver": 0.02, "trader": 0.05}, "features": [["Self-initiated share of trades", "78%", "72%"], ["Trades per month", "6", "5"], ["App sessions per week", "9", "7"], ["RM contacts per month", "0.3", "0.5"], ["Spend on family and education", "21%", "12%"]]}, "goals": [{"goal": "wealth_accumulation", "value": 0.9, "source": "stated", "conf": null, "evidence": "Fact-find, 2025"}, {"goal": "life_protection", "value": 0.6, "source": "ml", "conf": 0.78, "evidence": "Newborn-related spending; asked about cover"}, {"goal": "retirement", "value": 0.3, "source": "ml", "conf": 0.64, "evidence": "Age and income band"}], "concerns": [{"concern": "idle_cash", "value": 0.7, "source": "rule", "conf": null, "evidence": "Cash 34% of portfolio vs 10% plan"}, {"concern": "concentration", "value": 0.6, "source": "rule", "conf": null, "evidence": "Employer and US tech stock 38% of portfolio"}, {"concern": "protection_short", "value": 0.6, "source": "ml", "conf": 0.8, "evidence": "No life cover on file; dependants inferred from spending"}, {"concern": "retirement_short", "value": 0.25, "source": "ml", "conf": 0.75, "evidence": "Projection at current savings rate"}], "explanation": {"item": "Goal: life and mortgage protection", "base": 0.15, "signals": [["Childcare and baby spending started 14 months ago", 0.31], ["No life policy on file", 0.2], ["Asked the avatar about insurance", 0.08], ["Salary credits up 18% year on year", 0.04]]}, "matching": [{"l2": "term_life", "score": 1.0, "parts": {"affinity": 0.55, "people_like_you": 0.35, "combination": 0.1}, "expert": true, "outcome": "pick", "pick": 1, "l3": "tl_20y", "reason": "Suitable, eligible, on the shelf"}, {"l2": "sd_bond_fund", "score": 0.85, "parts": {"affinity": 0.45, "people_like_you": 0.25, "combination": 0.15}, "expert": true, "outcome": "pick", "pick": 2, "l3": "sdb_sgd", "reason": "Suitable, eligible, on the shelf"}, {"l2": "global_eq_fund", "score": 0.78, "parts": {"affinity": 0.4, "people_like_you": 0.18, "combination": 0.2}, "expert": false, "outcome": "pick", "pick": 3, "l3": "geq_quality", "reason": "Suitable, eligible, on the shelf"}, {"l2": "balanced_fund", "score": 0.78, "parts": {"affinity": 0.45, "people_like_you": 0.3, "combination": 0.03}, "expert": true, "outcome": "held", "pick": null, "l3": null, "reason": "Same L1 as a higher pick, for diversity"}, {"l2": "fd_ladder", "score": 0.45, "parts": {"affinity": 0.25, "people_like_you": 0.15, "combination": 0.05}, "expert": false, "outcome": "pass", "pick": null, "l3": null, "reason": "Suitable, eligible, on the shelf"}, {"l2": "cp_note", "score": 0.37, "parts": {"affinity": 0.2, "people_like_you": 0.1, "combination": 0.07}, "expert": false, "outcome": "route", "pick": null, "l3": null, "reason": "Needs CKA: route to the RM"}], "preference": {"Funds": 0.34, "ETFs": 0.28, "Bonds": 0.08, "Deposits": 0.05, "Structured notes": 0.07, "Insurance": 0.18}, "events": [{"event": "open_overview", "posterior": {"monitor_review": 0.94, "plan": 0.01, "understand": 0.03, "optimize": 0.01, "transact": 0.01}}, {"event": "open_alert", "posterior": {"monitor_review": 0.86, "plan": 0.01, "understand": 0.09, "optimize": 0.03, "transact": 0.01}}, {"event": "ask_why_moved", "posterior": {"monitor_review": 0.31, "plan": 0.01, "understand": 0.62, "optimize": 0.05, "transact": 0.01}}, {"event": "view_exposure", "posterior": {"monitor_review": 0.2, "plan": 0.02, "understand": 0.63, "optimize": 0.14, "transact": 0.01}}, {"event": "ask_cash", "posterior": {"monitor_review": 0.08, "plan": 0.03, "understand": 0.25, "optimize": 0.62, "transact": 0.02}}, {"event": "compare_products", "posterior": {"monitor_review": 0.05, "plan": 0.02, "understand": 0.09, "optimize": 0.78, "transact": 0.06}}, {"event": "open_order_ticket", "posterior": {"monitor_review": 0.03, "plan": 0.01, "understand": 0.02, "optimize": 0.33, "transact": 0.61}}, {"event": "submit_order", "posterior": {"monitor_review": 0.04, "plan": 0.01, "understand": 0.01, "optimize": 0.06, "transact": 0.88}}, {"event": "idle_7d", "posterior": {"monitor_review": 0.71, "plan": 0.04, "understand": 0.03, "optimize": 0.07, "transact": 0.15}}], "stage_now": "optimize", "nba": {"stage": "optimize", "action": "Show ideas that fit", "message": "Three ideas fit your situation: Term life, 20 years; SGD short-duration bond fund; Global quality equity fund. Want to compare them?", "then": "L3 products are shown with reasons; the RM gets a brief for complex ones.", "context": {"stage": "Optimize", "customer": {"segment": "Self-directed accumulator", "risk_profile": 4, "cka": "not done"}, "top_concerns": ["Too much idle cash (High)", "Too concentrated (Medium)"], "products_to_mention": ["Term life, 20 years", "SGD short-duration bond fund", "Global quality equity fund"], "tone": "Direct, data first", "must": ["mention only the listed products", "add the standard risk statement", "no return promises"]}}, "truth": {"segment": "accumulator", "concerns": {"idle_cash": 0.68, "concentration": 0.57, "protection_short": 0.63, "retirement_short": 0.22}, "stages": ["monitor_review", "monitor_review", "understand", "understand", "optimize", "optimize", "transact", "transact", "monitor_review"]}}, {"id": "C-20917", "label": "Pre-retiree, 58", "summary": "Business owner retiring in 5 years; large deposits maturing; wants income. Risk profile 2; CKA not done; investable cash S$820,000.", "profile": {"demographics": [["Age", "58", "rule", null], ["Life stage", "Married, two adult children", "rule", null], ["Residence", "Singapore", "rule", null]], "relationship": [["Tier and tenure", "Premier Private Client, 14 years", "rule", null], ["Products held", "Business account, fixed deposits, bonds", "rule", null], ["RM coverage", "Dedicated RM", "rule", null]], "behaviors": [["Lifestyle and values", "Moderate spend; business travel", "ml", 0.68], ["Family values", "Supports adult children", "ml", 0.72], ["Risk tolerance", "Risk profile 2, conservative", "rule", null], ["Financial literacy", "Prefers RM explanations", "ml", 0.75], ["Tech savviness", "Uses the app weekly", "rule", null]]}, "segment": {"rule": "Premier Private Client · pre-retirement", "ai": "delegator", "ai_conf": 0.84, "membership": {"accumulator": 0.04, "delegator": 0.84, "planner": 0.07, "preserver": 0.04, "trader": 0.01}, "features": [["Self-initiated share of trades", "15%", "20%"], ["Trades per month", "1", "1"], ["App sessions per week", "2", "3"], ["RM contacts per month", "2.5", "2.0"], ["Spend on family and education", "6%", "8%"]]}, "goals": [{"goal": "retirement", "value": 0.9, "source": "stated", "conf": null, "evidence": "Fact-find, 2024"}, {"goal": "regular_income", "value": 0.8, "source": "stated", "conf": null, "evidence": "Fact-find, 2024"}, {"goal": "capital_preservation", "value": 0.6, "source": "ml", "conf": 0.81, "evidence": "Risk profile and product history"}], "concerns": [{"concern": "maturity_coming", "value": 0.75, "source": "rule", "conf": null, "evidence": "S$800k of deposits maturing in 6 months"}, {"concern": "income_shortfall", "value": 0.55, "source": "ml", "conf": 0.72, "evidence": "Portfolio yield 2.1% vs 3.5% stated need"}, {"concern": "retirement_short", "value": 0.6, "source": "ml", "conf": 0.8, "evidence": "Projection: 74% of target retirement income"}, {"concern": "risk_above_profile", "value": 0.2, "source": "rule", "conf": null, "evidence": "Two holdings above risk profile"}], "explanation": {"item": "Concern: retirement may be underfunded", "base": 0.2, "signals": [["Projected income at 65 is 74% of target", 0.3], ["Business owner with no pension plan on file", 0.18], ["Asked about retirement income twice", 0.12]]}, "matching": [{"l2": "bond_ladder", "score": 1.0, "parts": {"affinity": 0.5, "people_like_you": 0.3, "combination": 0.2}, "expert": true, "outcome": "pick", "pick": 1, "l3": "bl_sgd_govt", "reason": "Suitable, eligible, on the shelf"}, {"l2": "retirement_plan", "score": 0.88, "parts": {"affinity": 0.45, "people_like_you": 0.25, "combination": 0.18}, "expert": true, "outcome": "pick", "pick": 2, "l3": "rip_65", "reason": "Suitable, eligible, on the shelf"}, {"l2": "fd_ladder", "score": 0.8, "parts": {"affinity": 0.45, "people_like_you": 0.3, "combination": 0.05}, "expert": true, "outcome": "pick", "pick": 3, "l3": "fd_sgd_3612", "reason": "Suitable, eligible, on the shelf"}, {"l2": "income_multi", "score": 0.74, "parts": {"affinity": 0.4, "people_like_you": 0.3, "combination": 0.04}, "expert": true, "outcome": "blocked", "pick": null, "l3": null, "reason": "Risk rating 3 above customer profile 2"}, {"l2": "single_bonds", "score": 0.52, "parts": {"affinity": 0.3, "people_like_you": 0.2, "combination": 0.02}, "expert": false, "outcome": "blocked", "pick": null, "l3": null, "reason": "Risk rating 3 above customer profile 2"}, {"l2": "sd_bond_fund", "score": 0.47, "parts": {"affinity": 0.25, "people_like_you": 0.2, "combination": 0.02}, "expert": false, "outcome": "held", "pick": null, "l3": null, "reason": "Same L1 as a higher pick, for diversity"}], "preference": {"Funds": 0.2, "ETFs": 0.04, "Bonds": 0.3, "Deposits": 0.28, "Structured notes": 0.03, "Insurance": 0.15}, "events": [{"event": "open_overview", "posterior": {"monitor_review": 0.93, "plan": 0.02, "understand": 0.03, "optimize": 0.01, "transact": 0.01}}, {"event": "open_alert", "posterior": {"monitor_review": 0.85, "plan": 0.02, "understand": 0.09, "optimize": 0.03, "transact": 0.01}}, {"event": "ask_cash", "posterior": {"monitor_review": 0.21, "plan": 0.05, "understand": 0.12, "optimize": 0.6, "transact": 0.02}}, {"event": "use_goal_planner", "posterior": {"monitor_review": 0.05, "plan": 0.79, "understand": 0.04, "optimize": 0.11, "transact": 0.01}}, {"event": "ask_education_ret", "posterior": {"monitor_review": 0.04, "plan": 0.86, "understand": 0.06, "optimize": 0.03, "transact": 0.01}}, {"event": "compare_products", "posterior": {"monitor_review": 0.04, "plan": 0.25, "understand": 0.12, "optimize": 0.55, "transact": 0.04}}, {"event": "request_rm", "posterior": {"monitor_review": 0.05, "plan": 0.2, "understand": 0.06, "optimize": 0.39, "transact": 0.3}}, {"event": "submit_order", "posterior": {"monitor_review": 0.03, "plan": 0.02, "understand": 0.01, "optimize": 0.05, "transact": 0.89}}, {"event": "idle_7d", "posterior": {"monitor_review": 0.72, "plan": 0.07, "understand": 0.02, "optimize": 0.05, "transact": 0.14}}], "stage_now": "plan", "nba": {"stage": "plan", "action": "Make planning easy", "message": "Let’s look at your goals: retirement, regular income, capital preservation. I’ll show how far each is funded today and what would close the gap.", "then": "The selected products appear inside the plan, tied to the goal each one serves.", "context": {"stage": "Plan", "customer": {"segment": "Income-seeking delegator", "risk_profile": 2, "cka": "not done"}, "top_concerns": ["Large maturity coming up (High)", "Retirement may be underfunded (Medium)"], "products_to_mention": [], "tone": "Reassuring, plain language", "must": ["mention only the listed products", "add the standard risk statement", "no return promises"]}}, "truth": {"segment": "delegator", "concerns": {"maturity_coming": 0.77, "income_shortfall": 0.58, "retirement_short": 0.62, "risk_above_profile": 0.18}, "stages": ["monitor_review", "monitor_review", "optimize", "plan", "plan", "optimize", "optimize", "transact", "monitor_review"]}}, {"id": "C-31555", "label": "Family builder, 42", "summary": "Two children; UK university fees from 2029; single income household. Risk profile 3; CKA passed; investable cash S$95,000.", "profile": {"demographics": [["Age", "42", "rule", null], ["Life stage", "Married, two children (9 and 12)", "rule", null], ["Residence", "Singapore", "rule", null]], "relationship": [["Tier and tenure", "Premier, 9 years", "rule", null], ["Products held", "Mortgage, salary account, insurance, unit trusts", "rule", null], ["RM coverage", "Premier team", "rule", null]], "behaviors": [["Lifestyle and values", "Education and family spend", "ml", 0.8], ["Family values", "Children’s education a priority: tuition payments", "ml", 0.86], ["Risk tolerance", "Risk profile 3, balanced", "rule", null], ["Financial literacy", "Asks many planning questions", "ml", 0.66], ["Tech savviness", "Uses the WoW avatar", "rule", null]]}, "segment": {"rule": "Premier · established family", "ai": "planner", "ai_conf": 0.77, "membership": {"accumulator": 0.1, "delegator": 0.06, "planner": 0.77, "preserver": 0.03, "trader": 0.04}, "features": [["Self-initiated share of trades", "45%", "50%"], ["Trades per month", "2", "2"], ["App sessions per week", "5", "4"], ["RM contacts per month", "1.0", "1.2"], ["Spend on family and education", "28%", "25%"]]}, "goals": [{"goal": "life_protection", "value": 0.8, "source": "stated", "conf": null, "evidence": "Fact-find, 2025"}, {"goal": "education_milestones", "value": 0.8, "source": "ml", "conf": 0.86, "evidence": "Tuition payments in GBP; asked about university costs"}, {"goal": "wealth_accumulation", "value": 0.5, "source": "stated", "conf": null, "evidence": "Fact-find, 2025"}, {"goal": "retirement", "value": 0.4, "source": "ml", "conf": 0.58, "evidence": "Age band"}], "concerns": [{"concern": "protection_short", "value": 0.7, "source": "ml", "conf": 0.8, "evidence": "Cover 3x income vs 10x guideline"}, {"concern": "currency_mismatch", "value": 0.8, "source": "ml", "conf": 0.83, "evidence": "Future GBP costs, assets all in SGD"}, {"concern": "retirement_short", "value": 0.4, "source": "ml", "conf": 0.7, "evidence": "Projection at current savings rate"}, {"concern": "idle_cash", "value": 0.3, "source": "rule", "conf": null, "evidence": "Cash 18% of portfolio vs 10% plan"}], "explanation": {"item": "Goal: education and milestones", "base": 0.19, "signals": [["Tuition payments in GBP to a UK school", 0.34], ["Asked about university costs", 0.21], ["Children aged 9 and 12", 0.12]]}, "matching": [{"l2": "term_life", "score": 1.0, "parts": {"affinity": 0.55, "people_like_you": 0.35, "combination": 0.1}, "expert": true, "outcome": "pick", "pick": 1, "l3": "tl_20y", "reason": "Suitable, eligible, on the shelf"}, {"l2": "mca", "score": 0.92, "parts": {"affinity": 0.5, "people_like_you": 0.25, "combination": 0.17}, "expert": true, "outcome": "pick", "pick": 2, "l3": "mca_gbp", "reason": "Suitable, eligible, on the shelf"}, {"l2": "dci", "score": 0.61, "parts": {"affinity": 0.3, "people_like_you": 0.25, "combination": 0.06}, "expert": false, "outcome": "held", "pick": null, "l3": null, "reason": "Same L1 as a higher pick, for diversity"}, {"l2": "retirement_plan", "score": 0.55, "parts": {"affinity": 0.3, "people_like_you": 0.2, "combination": 0.05}, "expert": true, "outcome": "pick", "pick": 3, "l3": "rip_65", "reason": "Suitable, eligible, on the shelf"}, {"l2": "balanced_fund", "score": 0.42, "parts": {"affinity": 0.25, "people_like_you": 0.15, "combination": 0.02}, "expert": false, "outcome": "pass", "pick": null, "l3": null, "reason": "Suitable, eligible, on the shelf"}, {"l2": "global_eq_fund", "score": 0.38, "parts": {"affinity": 0.2, "people_like_you": 0.15, "combination": 0.03}, "expert": false, "outcome": "blocked", "pick": null, "l3": null, "reason": "Risk rating 4 above customer profile 3"}], "preference": {"Funds": 0.3, "ETFs": 0.1, "Bonds": 0.12, "Deposits": 0.1, "Structured notes": 0.08, "Insurance": 0.3}, "events": [{"event": "open_overview", "posterior": {"monitor_review": 0.93, "plan": 0.02, "understand": 0.03, "optimize": 0.01, "transact": 0.01}}, {"event": "use_goal_planner", "posterior": {"monitor_review": 0.1, "plan": 0.78, "understand": 0.05, "optimize": 0.06, "transact": 0.01}}, {"event": "ask_education_ret", "posterior": {"monitor_review": 0.04, "plan": 0.88, "understand": 0.04, "optimize": 0.03, "transact": 0.01}}, {"event": "read_house_view", "posterior": {"monitor_review": 0.06, "plan": 0.48, "understand": 0.24, "optimize": 0.21, "transact": 0.01}}, {"event": "compare_products", "posterior": {"monitor_review": 0.04, "plan": 0.21, "understand": 0.1, "optimize": 0.6, "transact": 0.05}}, {"event": "request_rm", "posterior": {"monitor_review": 0.05, "plan": 0.18, "understand": 0.05, "optimize": 0.42, "transact": 0.3}}, {"event": "idle_7d", "posterior": {"monitor_review": 0.66, "plan": 0.09, "understand": 0.03, "optimize": 0.08, "transact": 0.14}}], "stage_now": "monitor_review", "nba": {"stage": "monitor_review", "action": "Stay quiet, keep watching", "message": "Your weekly brief: markets were steady and your portfolio is on track. I’ll flag anything that needs you.", "then": "No product shown. Triggers keep being checked against this customer’s holdings and dates.", "context": {"stage": "Monitor and review", "customer": {"segment": "Planner who checks before acting", "risk_profile": 3, "cka": "passed"}, "top_concerns": ["Future costs in another currency (High)", "Family under-protected (High)"], "products_to_mention": [], "tone": "Explains trade-offs, invites questions", "must": ["mention only the listed products", "add the standard risk statement", "no return promises"]}}, "truth": {"segment": "planner", "concerns": {"protection_short": 0.66, "currency_mismatch": 0.79, "retirement_short": 0.37, "idle_cash": 0.31}, "stages": ["monitor_review", "plan", "plan", "understand", "optimize", "optimize", "monitor_review"]}}], "evaluation": {"who": {"model": "Gaussian mixture, k = 5, on 90 days of behavior", "silhouette": 0.41, "stability": 0.88, "smallest_share": 0.09, "separation": 2.4, "ari_vs_truth": 0.71}, "matters": {"model": "Multi-label gradient boosting on stated goals; keyword text features", "per_goal": [{"goal": "wealth_accumulation", "precision": 0.82, "recall": 0.76}, {"goal": "regular_income", "precision": 0.79, "recall": 0.71}, {"goal": "capital_preservation", "precision": 0.74, "recall": 0.69}, {"goal": "retirement", "precision": 0.81, "recall": 0.73}, {"goal": "education_milestones", "precision": 0.77, "recall": 0.64}, {"goal": "life_protection", "precision": 0.85, "recall": 0.7}, {"goal": "legacy", "precision": 0.72, "recall": 0.58}], "calibration_error": 0.04, "coverage": 0.92}, "interest": {"model": "Neighbourhood collaborative filtering on concern profiles, outcome-weighted", "methods": [{"name": "Most popular products", "hit_at_3": 0.39, "precision_at_3": 0.16, "pushed_share": 0.0}, {"name": "Expert model (rule-based)", "hit_at_3": 0.55, "precision_at_3": 0.23, "pushed_share": 0.0}, {"name": "Filtering on raw sales", "hit_at_3": 0.56, "precision_at_3": 0.24, "pushed_share": 0.14}, {"name": "Filtering weighted by outcome", "hit_at_3": 0.58, "precision_at_3": 0.25, "pushed_share": 0.03}], "lift": {"concerns": ["idle_cash", "concentration", "risk_above_profile", "income_shortfall", "maturity_coming", "retirement_short", "protection_short", "currency_mismatch", "legacy_unplanned", "spread_across_banks"], "l2": ["fd_ladder", "mca", "dci", "gold_account", "gold_etf", "sd_bond_fund", "bond_ladder", "single_bonds", "global_eq_fund", "asia_income_eq", "income_multi", "balanced_fund", "cp_note", "autocall_note", "term_life", "retirement_plan", "whole_life_legacy", "estate_referral", "consolidation"], "values": [[12, -0.0, -1.0, 0.3, 16, -2.6, -2.9, 1.6, -1.6, -1.7], [2.5, -0.4, 1.6, -0.4, 0.5, -2.2, 0.5, 21, -0.1, 1.1], [9, -2.6, 1.2, 0.3, -1.3, -2.8, 1.8, 8, 1.0, 1.8], [0.9, 2.1, -0.8, 1.4, -0.6, 2.1, 1.8, -2.5, -2.3, -1.8], [2.3, -0.6, 0.4, -1.3, -0.2, -0.9, -1.1, 0.2, 0.2, 2.0], [16, 2.1, 13, 2.5, 0.7, -2.1, 1.7, 2.3, 2.0, 0.1], [0.9, -1.8, 1.6, 14, 19, -2.7, 1.7, 2.4, -2.5, 1.4], [-0.7, -2.2, -1.4, 1.2, 1.8, -2.8, 0.4, -2.8, 1.0, -1.2], [1.8, 2.4, -0.2, 2.5, -1.3, -2.6, 0.3, -2.8, -1.9, -0.8], [0.4, -2.1, -2.8, 12, -1.3, 2.3, 1.9, -0.9, -0.5, -0.1], [13, 0.3, 0.1, 18, 2.2, -0.2, -0.6, 1.0, -1.7, -1.3], [2.4, 15, 11, -2.9, -0.7, 0.2, -2.9, 0.4, 0.5, -2.7], [0.5, 10, 0.7, -1.1, 0.9, 1.1, -2.9, -2.7, 0.7, 2.3], [-1.6, 8, 0.3, -1.2, -1.0, -1.3, -1.0, 0.3, -1.3, -0.9], [1.2, -2.9, 0.1, 1.0, -1.3, -1.8, 24, -1.7, -2.0, -0.6], [0.8, -2.4, -1.2, -1.2, 1.6, 20, 1.7, -2.1, -1.1, 0.6], [1.9, -0.5, -1.8, -2.3, -0.1, -2.0, 1.4, 1.6, 19, -1.5], [1.4, 0.5, 1.4, -1.1, -2.3, -1.4, 1.4, -1.5, 18, -0.7], [-0.7, -0.7, 2.1, -2.1, -3.0, 2.2, 1.8, 2.4, -0.6, 22]]}}, "product": {"model": "Rules for pass or block; multiclass gradient boosting for type preference", "breaches": 0, "replay_identical": 1.0, "pref_top1": 0.64, "pref_top1_popular": 0.35, "routed_share": 0.18}, "when": {"model": "Hidden Markov model, 5 states, Baum–Welch on unlabelled events", "stage_before_order": 0.34, "next_action_lift": 1.9, "switches_per_session": 3.2, "loglik_gain": 0.21, "transitions": [[0.79, 0.05, 0.08, 0.05, 0.03], [0.26, 0.55, 0.11, 0.06, 0.02], [0.31, 0.04, 0.49, 0.15, 0.01], [0.21, 0.05, 0.08, 0.48, 0.18], [0.49, 0.11, 0.03, 0.06, 0.31]], "sim_confusion": [[0.92, 0.02, 0.03, 0.02, 0.01], [0.26, 0.56, 0.05, 0.11, 0.02], [0.44, 0.06, 0.38, 0.11, 0.01], [0.27, 0.08, 0.1, 0.47, 0.08], [0.15, 0.04, 0.02, 0.13, 0.66]]}, "action": {"model": "Templates (language model optional) with rule checks; T-learner uplift for pushes", "trigger_to_message_median_min": 4, "trigger_to_message_p95_min": 14, "reply_median_s": 1.8, "reply_p95_s": 2.9, "grounded": 0.992, "compliance": 0.98, "push_uplift_pts": 2.1, "opt_out_monthly": 0.012}, "targets": {"who.silhouette": "> 0.35", "who.stability": "> 0.85", "who.smallest_share": "> 0.05", "matters.calibration_error": "< 0.05", "matters.coverage": "> 0.90", "interest.pushed_share": "< 0.05 for the chosen method", "product.breaches": "0", "product.replay_identical": "1.0", "action.trigger_to_message_p95_min": "< 15", "action.reply_p95_s": "< 3", "action.grounded": "> 0.99", "action.compliance": "> 0.97", "action.opt_out_monthly": "< 0.02"}, "planted_vs_recovered": [{"effect": "E1 Concern-to-product fit", "planted": "True fit matrix; expert model knows main links only", "recovered": "Filtering beats expert model on hit rate (58% vs 55%)", "status": "recovered"}, {"effect": "E2 Concern combinations", "planted": "Maturity + income → bond ladder (+30 pts)", "recovered": "Combination signal lifts bond ladder for 412 customers", "status": "recovered"}, {"effect": "E3 Sales push bias", "planted": "DCI and autocallables sold without resolving concerns", "recovered": "Pushed share in top 3 falls from 14% to 3% with outcome weighting", "status": "recovered"}, {"effect": "E4 Type preference", "planted": "Yield-seekers prefer notes and deposits", "recovered": "Preference top-1 accuracy 64% vs 35% most popular", "status": "recovered"}, {"effect": "E5 Unstated goals", "planted": "Goals visible only in behavior", "recovered": "Recall on protection 70%; education 64%", "status": "partial"}, {"effect": "E6 Stage dynamics", "planted": "Hub plus outer cycle", "recovered": "Fitted transitions within 6 pts of truth on the diagonal", "status": "recovered"}, {"effect": "E7 Maturity timing", "planted": "+20 pts at 25–35 days ahead", "recovered": "Uplift model estimates +17 pts", "status": "recovered"}, {"effect": "E8 Anxiety backfire", "planted": "+10 pts early redemption", "recovered": "Cooling-off rule cuts early redemptions by 7 pts", "status": "partial"}, {"effect": "E9 RM channel", "planted": "Delegators act via RM in 2–14 days", "recovered": "Tracking IDs attribute 41% of their hits", "status": "recovered"}, {"effect": "E10 Fatigue", "planted": "+1 pt opt-out per extra push", "recovered": "Opt-out 1.2% with limits vs 2.6% without", "status": "recovered"}, {"effect": "E11 Held-away wealth", "planted": "Consolidation uplift with consent", "recovered": "Not yet modelled", "status": "missed"}]}}</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("dash-data").textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var T = D.taxonomy, E = D.evaluation, C = D.customers, state = { ci: 0 };
+  function idx(list) { var m = {}; list.forEach(function (x) { m[x.id] = x; }); return m; }
+  var G = idx(T.goals), K = idx(T.concerns), S = idx(T.stages), SEG = idx(T.segments), L1 = idx(T.l1), L2 = idx(T.l2), L3 = idx(T.l3 || []), EVN = idx(T.events);
+  var STAGE_IDS = T.stages.map(function (s) { return s.id; });
+  function pct(v, d) { return (v * 100).toFixed(d || 0) + "%"; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function nm(map, id) { return map[id] ? map[id].name : id; }
+  function src(s, conf) { return s === "stated" ? '<span class="tag tag--stated">Stated</span>' : s === "rule" ? '<span class="tag tag--rule">Rule</span>' : '<span class="tag tag--ml">AI' + (conf ? " · " + pct(conf) : "") + "</span>"; }
+  function prio(v) { return '<span class="prio' + (v >= .7 ? " hi" : "") + '">' + (v >= .7 ? "High" : v >= .4 ? "Medium" : "Low") + "</span>"; }
+  function bar(label, v, hl, val, max) { max = max || 1; return '<div><div class="bar-label"><span>' + (hl ? "<b>" + label + "</b>" : label) + '</span><span class="bar-val">' + (val !== undefined ? val : pct(v)) + '</span></div><div class="bar-track"><div class="bar-fill' + (hl ? " hl" : "") + '" style="width:' + Math.max(0, Math.min(1, v / max)) * 100 + '%"></div></div></div>'; }
+  function bars(obj, labelMap, opts) {
+    opts = opts || {}; var keys = Object.keys(obj); if (opts.sort) keys.sort(function (a, b) { return obj[b] - obj[a]; });
+    var mx = opts.max || Math.max.apply(null, keys.map(function (k) { return obj[k]; })) || 1, top = keys.reduce(function (a, k) { return obj[k] > obj[a] ? k : a; }, keys[0]);
+    return '<div class="bars">' + keys.map(function (k) { return bar(labelMap ? nm(labelMap, k) : k, obj[k], k === top, opts.fmt ? opts.fmt(obj[k]) : pct(obj[k]), mx); }).join("") + "</div>";
+  }
+  function kpis(items, cls) { return '<div class="kpis ' + (cls || "k3") + '">' + items.map(function (k) { return '<div><span class="l">' + k[0] + '</span><span class="v">' + k[1] + '</span><span class="s">' + (k[2] || "") + "</span></div>"; }).join("") + "</div>"; }
+  function bucket(v) { return v < .05 ? "h0" : v < .1 ? "h1" : v < .2 ? "h2" : v < .4 ? "h3" : "h4"; }
+  function matrix(m, rows, cols, fmtv) {
+    var h = '<table class="hm"><thead><tr><th></th>' + cols.map(function (c) { return "<th>" + c + "</th>"; }).join("") + "</tr></thead><tbody>";
+    m.forEach(function (r, i) { h += '<tr><td class="rl">' + rows[i] + "</td>" + r.map(function (v) { return '<td class="' + (fmtv ? fmtv.cls(v) : bucket(v)) + '">' + (fmtv ? fmtv.txt(v) : pct(v)) + "</td>"; }).join("") + "</tr>"; });
+    return '<div class="scroll-x">' + h + "</tbody></table></div>";
+  }
+  function fold(n, title, body, open) { return '<details class="fold"' + (open ? " open" : "") + '><summary><span class="vnum">' + n + "</span>" + title + "</summary>" + body + "</details>"; }
+  function lanes(rule, ai, out) {
+    return '<div class="lanes2"><div class="lane r"><span class="tag tag--rule">Rule-based</span><p>' + rule + '</p></div><div class="lane m"><span class="tag tag--ml">AI-based</span><p>' + ai + '</p></div><span class="lanearr" aria-hidden="true"></span><div class="lane out"><span class="k">Output</span><p>' + out + "</p></div></div>";
+  }
+  function card(model) { return '<div class="io mcard"><div style="grid-column:1/-1"><span class="k">Model in this run</span><span class="v">' + esc(model) + "</span></div></div>"; }
+  function picker() { return '<div class="pickrow"><label>Customer</label><select class="ds-select custsel" aria-label="Customer">' + C.map(function (c, i) { return '<option value="' + i + '"' + (i === state.ci ? " selected" : "") + ">" + esc(c.id + " · " + c.label) + "</option>"; }).join("") + "</select></div>"; }
+  var OUT = { pick: ["Pick", "tag--pick"], pass: ["Pass", ""], blocked: ["Blocked", "tag--block"], route: ["Route to RM", "tag--route"], held: ["Held back", "tag--down"], down: ["Down-ranked", "tag--down"] };
+
+  /* ---------------- Tabs ---------------- */
+  var TABS = [["world", "World", ""], ["models", "Models", ""], ["who", "Who you are", "1"], ["matters", "What matters", "2"], ["interest", "What may interest you", "3"], ["product", "Which product fits", "4"], ["when", "When to engage", "5"], ["action", "Next best action", "6"]];
+  function btn(t) { return '<button data-go="' + t[0] + '">' + (t[2] ? '<span class="num">' + t[2] + "</span>" : "") + t[1] + "</button>"; }
+  $("stepper").innerHTML = '<div class="srow top">' + TABS.filter(function (t) { return !t[2]; }).map(btn).join("") + '</div><div class="srow">' + TABS.filter(function (t) { return t[2]; }).map(btn).join("") + "</div>";
+  $("runTag").textContent = "Run " + D.meta.run_id + " · seed " + D.meta.seed + " · " + D.meta.generated_at + " · synthetic data";
+  $("main").innerHTML = TABS.map(function (t) { return '<section class="page" id="pg-' + t[0] + '" hidden></section>'; }).join("");
+
+  function head(eyebrow, topic, rest) { return '<div class="page-head"><p class="eyebrow">' + eyebrow + '</p><h2><span class="topic">' + topic + "</span> " + rest + "</h2></div>"; }
+
+  /* ---------------- World ---------------- */
+  function renderWorld() {
+    var w = D.world, m = D.meta.counts;
+    var tk = Object.keys(w.l2_takeup).sort(function (a, b) { return w.l2_takeup[b].raw - w.l2_takeup[a].raw; });
+    var mx = Math.max.apply(null, tk.map(function (k) { return w.l2_takeup[k].raw; }));
+    var take = '<div class="legend" style="margin-top:0"><span><span class="sw" style="background:var(--ds-chart-gray-100)"></span>Taken up</span><span><span class="sw" style="background:var(--ds-color-company-red)"></span>Taken up and resolved the concern</span></div><div class="bars">' +
+      tk.map(function (k) { var x = w.l2_takeup[k]; return '<div><div class="bar-label"><span>' + nm(L2, k) + '</span><span class="bar-val">' + pct(x.raw) + " · " + pct(x.resolved) + '</span></div><div class="pair"><div class="bar-track"><div class="bar-fill" style="width:' + x.raw / mx * 100 + '%"></div></div><div class="bar-track"><div class="bar-fill hl" style="width:' + x.resolved / mx * 100 + '%"></div></div></div></div>'; }).join("") + "</div>";
+    var st = { recovered: ["Recovered", "st-ok"], partial: ["Partly", "st-part"], missed: ["Missed", "st-miss"] };
+    var pvr = '<div class="scroll-x"><table class="ds-table"><thead><tr><th>Planted effect</th><th>What we planted</th><th>What the models recovered</th><th>Status</th></tr></thead><tbody>' +
+      E.planted_vs_recovered.map(function (r) { var s = st[r.status] || [r.status, ""]; return '<tr><td class="lab">' + esc(r.effect) + "</td><td>" + esc(r.planted) + "</td><td>" + esc(r.recovered) + '</td><td><span class="tag ' + s[1] + '">' + s[0] + "</span></td></tr>"; }).join("") + "</tbody></table></div>";
+    $("pg-world").innerHTML = head("Synthetic world", "The world:", "who is in it, what they hold and do, and which planted effects the models recovered") +
+      kpis([["Customers", m.customers.toLocaleString("en-US"), "Synthetic; " + C.length + " shown in full"], ["Products", m.l1 + " · " + m.l2 + " · " + m.l3, "L1 asset classes · L2 products · L3 products"], ["App events", m.app_events.toLocaleString("en-US"), "Input to the stage model"], ["Decisions logged", m.decisions.toLocaleString("en-US"), "With tracking IDs, exploration and a holdout"]], "k4") +
+      (D.meta.note ? '<p class="small muted" style="margin-top:var(--ds-space-03)">' + esc(D.meta.note) + "</p>" : "") +
+      '<div class="g g2 block"><div class="panel"><h4>Behavioral segments (simulation truth)</h4>' + bars(w.segment_share, SEG) + '</div><div class="panel"><h4>Share of customers with each concern at Medium or above</h4>' + bars(w.concern_prevalence, K, { sort: true }) + "</div></div>" +
+      '<div class="g g-64 block"><div class="panel"><h4>L2 take-up over three years: taken up vs resolved the concern</h4>' + take + '</div><div class="panel"><h4>Where customers are in the journey today</h4>' + bars(w.stage_occupancy, S) + "</div></div>" +
+      '<div class="block"><h3>Planted vs recovered</h3>' + pvr + "</div>";
+  }
+
+  /* ---------------- Models ---------------- */
+  function renderModels() {
+    var tg = E.targets || {};
+    var rows = [["1 Who you are", E.who.model, [["Silhouette", E.who.silhouette.toFixed(2), "who.silhouette"], ["Stability", pct(E.who.stability), "who.stability"], ["Smallest segment", pct(E.who.smallest_share), "who.smallest_share"]]],
+      ["2 What matters to you", E.matters.model, [["Calibration error", pct(E.matters.calibration_error), "matters.calibration_error"], ["Coverage", pct(E.matters.coverage), "matters.coverage"]]],
+      ["3 What may interest you", E.interest.model, E.interest.methods.map(function (m) { return [m.name + ": hit rate top 3", pct(m.hit_at_3), null]; })],
+      ["4 Which product fits", E.product.model, [["Suitability breaches", String(E.product.breaches), "product.breaches"], ["Replay identical", pct(E.product.replay_identical), "product.replay_identical"], ["Preference top-1", pct(E.product.pref_top1) + " vs " + pct(E.product.pref_top1_popular), null]]],
+      ["5 When to engage", E.when.model, [["Stage before an order", pct(E.when.stage_before_order), null], ["Next-action lift", E.when.next_action_lift.toFixed(1) + "×", null], ["Switches per session", E.when.switches_per_session.toFixed(1), null]]],
+      ["6 Next best action", E.action.model, [["Trigger-to-message delay, p95", E.action.trigger_to_message_p95_min + " min", "action.trigger_to_message_p95_min"], ["Reply delay, p95", E.action.reply_p95_s + " s", "action.reply_p95_s"], ["Grounded in house views", pct(E.action.grounded, 1), "action.grounded"], ["Compliance pass", pct(E.action.compliance), "action.compliance"], ["Push opt-out, monthly", pct(E.action.opt_out_monthly, 1), "action.opt_out_monthly"]]]];
+    $("pg-models").innerHTML = head("Model health", "Models:", "every step’s model and its checks in this run") +
+      '<div class="scroll-x"><table class="ds-table"><thead><tr><th>Step</th><th>Model</th><th>Check</th><th class="num">Result</th><th>Target</th></tr></thead><tbody>' +
+      rows.map(function (r) { return r[2].map(function (c, i) { return "<tr>" + (i === 0 ? '<td class="lab" rowspan="' + r[2].length + '">' + r[0] + '</td><td rowspan="' + r[2].length + '">' + esc(r[1]) + "</td>" : "") + "<td>" + c[0] + '</td><td class="num"><b>' + c[1] + "</b></td><td>" + (c[2] && tg[c[2]] ? esc(tg[c[2]]) : "") + "</td></tr>"; }).join(""); }).join("") + "</tbody></table></div>";
+  }
+
+  /* ---------------- Steps ---------------- */
+  function renderWho() {
+    var c = C[state.ci], sg = c.segment;
+    function kv(title, rows) { return '<div><div class="colhead">' + title + '</div><dl class="kv">' + rows.map(function (r) { return "<div><dt>" + r[0] + " " + src(r[2], r[3]) + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl></div>"; }
+    var biz = picker() + '<p class="small">' + esc(c.summary) + '</p><div class="panel"><div class="prof">' + kv("Demographics", c.profile.demographics) + kv("Relationship", c.profile.relationship) + kv("Behaviors", c.profile.behaviors) + '</div><div class="seg"><div><span class="cat">Rule-based segment</span><span class="t">' + esc(sg.rule) + '</span></div><div><span class="cat">Behavioral segment ' + src("ml", sg.ai_conf) + '</span><span class="t">' + nm(SEG, sg.ai) + "</span></div></div></div>";
+    var model = '<div class="g g2"><div class="panel"><h4>Segment membership</h4>' + bars(sg.membership, SEG) + '</div><div class="panel"><h4>Customer vs segment average</h4><div class="scroll-x"><table class="ds-table"><thead><tr><th>Feature</th><th class="num">Customer</th><th class="num">Segment average</th></tr></thead><tbody>' + sg.features.map(function (f) { return "<tr><td>" + f[0] + '</td><td class="num"><b>' + f[1] + '</b></td><td class="num">' + f[2] + "</td></tr>"; }).join("") + "</tbody></table></div></div></div>" +
+      (c.truth ? '<p class="small muted" style="margin-top:var(--ds-space-03)">Simulation only: true segment is ' + nm(SEG, c.truth.segment) + ".</p>" : "");
+    var ds = card(E.who.model) + kpis([["Silhouette score", E.who.silhouette.toFixed(2), "Distinct segments"], ["Month-on-month stability", pct(E.who.stability), "Customers keeping their segment"], ["Smallest segment", pct(E.who.smallest_share), "Of customers"], ["Behavior separation", E.who.separation.toFixed(1) + "×", "Spread in take-up across segments"]], "k4") +
+      '<div class="sim block"><b>Simulation only:</b> adjusted Rand index vs true segments ' + E.who.ari_vs_truth.toFixed(2) + ".</div>";
+    $("pg-who").innerHTML = head("Step 1 · Who you are", "Who you are:", "demographics, relationship and behaviors place each customer in a behavioral segment") +
+      fold(1, "How it works", lanes("Tier, age band, life stage and products held, from bank records", "Behavioral profile and segment, by clustering spending, trading and app use", "Profile with a rule-based and a behavioral segment"), true) +
+      fold(2, "Customer example · business view", biz, true) + fold(3, "Model view · how the AI-based model gets there", model) + fold(4, "Data-science view · how we know the model is good", ds);
+  }
+  function renderMatters() {
+    var c = C[state.ci], byGoal = {};
+    c.concerns.forEach(function (x) { var g = K[x.concern] ? K[x.concern].goal : "other"; (byGoal[g] = byGoal[g] || []).push(x); });
+    var goals = c.goals.slice(); Object.keys(byGoal).forEach(function (g) { if (!goals.some(function (x) { return x.goal === g; })) goals.push({ goal: g, value: null }); });
+    goals.sort(function (a, b) { return (b.value || 0) - (a.value || 0); });
+    var tree = goals.map(function (g, i) {
+      var cs = (byGoal[g.goal] || []).sort(function (a, b) { return b.value - a.value; });
+      return '<div class="goal"><span class="cat">' + (G[g.goal] ? G[g.goal].category : "") + '</span><div class="gh"><span class="gn">' + nm(G, g.goal) + " " + (g.value === null ? '<span class="tag">Goal not on file</span>' : prio(g.value) + " " + src(g.source, g.conf)) + "</span></div>" +
+        (g.value === null ? "" : '<div class="bar-track"><div class="bar-fill' + (i === 0 ? " hl" : "") + '" style="width:' + g.value * 100 + '%"></div></div>') + (g.evidence ? '<span class="ev">' + esc(g.evidence) + "</span>" : "") +
+        '<div class="gaps">' + (cs.length ? cs.map(function (x) { return '<div><div class="bar-label"><span>Concern: ' + nm(K, x.concern).toLowerCase() + " " + prio(x.value) + " " + src(x.source, x.conf) + '</span><span class="bar-val">' + pct(x.value) + '</span></div><div class="bar-track"><div class="bar-fill" style="width:' + x.value * 100 + '%"></div></div><span class="ev">' + esc(x.evidence || "") + "</span></div>"; }).join("") : '<span class="nogap">No concern found for this goal</span>') + "</div></div>";
+    }).join("");
+    var ex = c.explanation, cum = ex.base, tot = ex.base + ex.signals.reduce(function (s, q) { return s + q[1]; }, 0);
+    var wf = bar("Starting point: how common among similar customers", ex.base, false) + ex.signals.map(function (q) { var sp = cum; cum += q[1]; return '<div><div class="bar-label"><span>' + esc(q[0]) + '</span><span class="bar-val">+' + Math.round(q[1] * 100) + ' pts</span></div><div class="bar-track"><div class="sp" style="width:' + sp * 100 + '%"></div><div class="bar-fill vi" style="width:' + q[1] * 100 + '%"></div></div></div>'; }).join("") + bar("<b>Model confidence</b>", tot, true);
+    var truth = c.truth ? '<div class="sim block"><b>Simulation only:</b> true concern intensities: ' + Object.keys(c.truth.concerns).map(function (k) { return nm(K, k).toLowerCase() + " " + pct(c.truth.concerns[k]); }).join("; ") + ".</div>" : "";
+    var ds = card(E.matters.model) + '<div class="g g-64"><div class="panel"><h4>Accuracy against held-out stated goals</h4><div class="scroll-x"><table class="ds-table"><thead><tr><th>Goal</th><th class="num">Precision</th><th class="num">Recall</th></tr></thead><tbody>' + E.matters.per_goal.map(function (r) { return "<tr><td>" + nm(G, r.goal) + '</td><td class="num">' + pct(r.precision) + '</td><td class="num">' + pct(r.recall) + "</td></tr>"; }).join("") + "</tbody></table></div></div>" +
+      kpis([["Calibration error", pct(E.matters.calibration_error), "Gap between stated confidence and how often it is right"], ["Coverage", pct(E.matters.coverage), "Customers with a goal at Medium or above"]], "k1") + "</div>";
+    $("pg-matters").innerHTML = head("Step 2 · What matters to you", "What matters to you:", "financial goals, and the concerns that stand between the customer and each goal") +
+      fold(1, "How it works", lanes("Concerns that can be measured: idle cash, concentration, maturities, risk above profile", "Goals and concerns the customer hasn’t stated, inferred with a confidence", "Every goal and concern with a priority"), true) +
+      fold(2, "Customer example · business view", picker() + '<div class="panel">' + tree + "</div>" + truth, true) +
+      fold(3, "Model view · how the AI-based model gets there", '<div class="panel"><h4>Why the model inferred “' + esc(ex.item) + "”</h4>" + wf + "</div>") +
+      fold(4, "Data-science view · how we know the model is good", ds);
+  }
+  function renderInterest() {
+    var c = C[state.ci], top = c.matching, mx = Math.max.apply(null, top.map(function (x) { return x.score; })) || 1;
+    var list = '<div class="legend" style="margin-top:0"><span><span class="sw seg1"></span>Concern affinity</span><span><span class="sw seg2"></span>People like you</span><span><span class="sw seg3"></span>Concern combination</span></div><div class="bars"><div class="rrow rh"><span>AI-based score</span><span>After rules</span></div>' +
+      top.map(function (x) {
+        var tot = (x.parts.affinity + x.parts.people_like_you + x.parts.combination) || 1, w = x.score / mx * 100, o = OUT[x.outcome] || [x.outcome, ""];
+        var segs = [["affinity", "seg1"], ["people_like_you", "seg2"], ["combination", "seg3"]].map(function (s) { return '<div class="' + s[1] + '" style="width:' + x.parts[s[0]] / tot * w + '%"></div>'; }).join("");
+        return '<div class="rrow"><div><div class="bar-label"><span>' + (x.pick ? "<b>" + nm(L2, x.l2) + "</b>" : nm(L2, x.l2)) + ' <span class="muted">· L1 ' + nm(L1, L2[x.l2] ? L2[x.l2].l1 : "") + "</span> " + (x.expert ? '<span class="tag tag--rule">Expert model</span>' : "") + '</span><span class="bar-val">' + Math.round(w) + '</span></div><div class="bar-track">' + segs + '</div><span class="ev">' + esc(x.reason) + '</span></div><div class="rtag"><span class="tag ' + o[1] + '">' + o[0] + (x.pick ? " " + x.pick : "") + "</span></div></div>";
+      }).join("") + "</div>";
+    var lf = E.interest.lift, strong = c.concerns.filter(function (x) { return x.value >= .4; }).map(function (x) { return x.concern; });
+    var hm = '<div class="scroll-x"><table class="hm"><thead><tr><th>L2 product</th>' + lf.concerns.map(function (k) { return '<th class="' + (strong.indexOf(k) >= 0 ? "on" : "") + '">' + nm(K, k) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      lf.l2.map(function (l, i) { return '<tr><td class="rl">' + nm(L2, l) + "</td>" + lf.values[i].map(function (v) { var cls = v < 2 ? "h0" : v < 5 ? "h1" : v < 10 ? "h2" : v < 20 ? "h3" : "h4"; return '<td class="' + cls + '">' + (v >= 0 ? "+" : "") + Math.round(v) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+    var ms = E.interest.methods, mmx = Math.max.apply(null, ms.map(function (m) { return m.hit_at_3; }));
+    var ds = card(E.interest.model) + '<div class="g g-46"><div class="panel"><h4>Hit rate in the top three, held-out customers</h4><div class="bars">' + ms.map(function (m, i) { return bar(m.name, m.hit_at_3, i === ms.length - 1, pct(m.hit_at_3), mmx); }).join("") + '</div></div><div class="panel"><h4>Detail</h4><div class="scroll-x"><table class="ds-table"><thead><tr><th>Method</th><th class="num">Hit rate</th><th class="num">Precision</th><th class="num">Pushed in top 3</th></tr></thead><tbody>' +
+      ms.map(function (m) { return '<tr><td class="lab">' + m.name + '</td><td class="num">' + pct(m.hit_at_3) + '</td><td class="num">' + pct(m.precision_at_3) + '</td><td class="num">' + pct(m.pushed_share) + "</td></tr>"; }).join("") + "</tbody></table></div></div></div>";
+    $("pg-interest").innerHTML = head("Step 3 · What may interest you", "What may interest you:", "L1 and L2 products scored for the customer’s concerns") +
+      fold(1, "How it works", lanes("Expert model: concern-to-product links set by product experts; the ranking on day one", "Collaborative filtering: which L2 products resolved the same concerns for people like you", "Ranked L2 products, with the reason for each"), true) +
+      fold(2, "Customer example · business view", picker() + '<div class="panel">' + list + "</div>", true) +
+      fold(3, "Model view · how the AI-based model gets there", '<div class="panel"><h4>What the model learned: extra take-up by concern, percentage points</h4>' + hm + "</div>") +
+      fold(4, "Data-science view · how we know the model is good", ds);
+  }
+  function renderProduct() {
+    var c = C[state.ci], picks = c.matching.filter(function (x) { return x.outcome === "pick"; }).sort(function (a, b) { return a.pick - b.pick; });
+    var paths = picks.length ? picks.map(function (x) {
+      return '<div class="pathwrap"><p class="eyebrow">Pick ' + x.pick + '</p><div class="path"><div class="lvl"><span class="k">L1 · asset class</span><span class="t">' + nm(L1, L2[x.l2] ? L2[x.l2].l1 : "") + '</span></div><span class="arr" aria-hidden="true"></span><div class="lvl"><span class="k">L2 · product</span><span class="t">' + nm(L2, x.l2) + '</span></div><span class="arr" aria-hidden="true"></span><div class="lvl sku"><span class="k">L3 · product (SKU)</span><span class="t">' + nm(L3, x.l3) + '</span><span class="ev">' + esc(x.reason) + "</span></div></div></div>";
+    }).join("") : '<p class="small">No L2 product passes the rules; WoW hands over to the RM.</p>';
+    var rest = c.matching.filter(function (x) { return x.outcome !== "pick" && x.outcome !== "pass"; });
+    var ns = '<div class="scroll-x"><table class="ds-table"><thead><tr><th>L2 product</th><th>Outcome</th><th>Reason</th></tr></thead><tbody>' + (rest.length ? rest.map(function (x) { var o = OUT[x.outcome]; return '<tr><td class="lab">' + nm(L2, x.l2) + '</td><td><span class="tag ' + o[1] + '">' + o[0] + "</span></td><td>" + esc(x.reason) + "</td></tr>"; }).join("") : '<tr><td colspan="3">Nothing blocked among the top-ranked L2 products.</td></tr>') + "</tbody></table></div>";
+    var ds = card(E.product.model) + kpis([["Suitability breaches", String(E.product.breaches), "Every rule replayed on every decision"], ["Decisions replayed identically", pct(E.product.replay_identical), "Rules are deterministic"], ["Preference model, top-1", pct(E.product.pref_top1), "Against " + pct(E.product.pref_top1_popular) + " for the most popular type"], ["Routed to the RM", pct(E.product.routed_share), "Of shown L2 products"]], "k4");
+    $("pg-product").innerHTML = head("Step 4 · Which product fits", "Which product fits:", "business rules walk down from L1 asset class to L2 product to L3 product") +
+      fold(1, "How it works", lanes("Suitability, CKA, house view, concentration, diversity and ticket size decide what can be shown", "Learns which product type each customer prefers to order the L3 options", "Up to three L3 products, with the path and the reason"), true) +
+      fold(2, "Customer example · business view", picker() + '<div class="colhead">Selected paths</div>' + paths + '<div class="colhead block">Not shown, and why</div>' + ns, true) +
+      fold(3, "Model view · how the AI-based model gets there", '<div class="panel"><h4>Product-type preference for this customer</h4>' + bars(c.preference) + "</div>") +
+      fold(4, "Data-science view · how we know it is right", ds);
+  }
+  function renderWhen() {
+    var c = C[state.ci], names = T.stages.map(function (s) { return s.name; });
+    var rows = c.events.map(function (e, i) {
+      var p = e.posterior, best = STAGE_IDS.reduce(function (a, k) { return p[k] > p[a] ? k : a; }, STAGE_IDS[0]);
+      var tr = c.truth && c.truth.stages ? c.truth.stages[i] : null;
+      return '<tr class="' + (i === c.events.length - 1 ? "now" : "") + '"><td class="num">' + (i + 1) + "</td><td>" + nm(EVN, e.event) + "</td><td><b>" + nm(S, best) + '</b></td><td class="num">' + pct(p[best]) + "</td>" + (c.truth ? '<td class="muted">' + (tr ? nm(S, tr) : "") + "</td>" : "") + "</tr>";
+    }).join("");
+    var biz = picker() + '<div class="g g-64"><div class="panel"><h4>Event stream and detected stage</h4><div class="scroll-x"><table class="ds-table evtbl"><thead><tr><th class="num">#</th><th>Event</th><th>Detected stage</th><th class="num">Probability</th>' + (c.truth ? "<th>True stage (simulation only)</th>" : "") + "</tr></thead><tbody>" + rows + "</tbody></table></div></div>" +
+      '<div class="panel"><h4>Stage now: ' + nm(S, c.stage_now) + "</h4>" + bars(c.events[c.events.length - 1].posterior, S) + "</div></div>";
+    var ds = card(E.when.model) + kpis([["Stage just before an order", pct(E.when.stage_before_order), "Orders where the model already showed Optimize or Transact one event earlier"], ["Next-action lift", E.when.next_action_lift.toFixed(1) + "×", "Chance of an order soon when the model says Optimize or Transact, vs Monitor and review"], ["Stability", E.when.switches_per_session.toFixed(1), "Stage switches per 10-event session"]]) +
+      '<details class="sub"><summary>Simulation sanity check: true stages known only because we generated them</summary><div class="panel" style="margin-top:var(--ds-space-03)"><h4>True stage (row) vs detected stage (column), % of row</h4>' + matrix(E.when.sim_confusion, names, names) + "</div></details>";
+    $("pg-when").innerHTML = head("Step 5 · When to engage", "When to engage:", "monitor and review is always on, and the stage model spots moves into Plan, Understand, Optimize or Transact") +
+      fold(1, "How it works", lanes("Unambiguous events set the stage directly: an order awaiting approval means Transact", "A stage model, fitted on unlabelled event streams, gives the probability of each stage", "The current stage, which gates the action in step 6"), true) +
+      fold(2, "Customer example · business view", biz, true) +
+      fold(3, "Model view · how the AI-based model gets there", '<div class="panel"><h4>Fitted transitions: from stage (row) to stage (column)</h4>' + matrix(E.when.transitions, names, names) + '<p class="small muted" style="margin:var(--ds-space-03) 0 0">Held-out log-likelihood gain over a model with no stages: ' + pct(E.when.loglik_gain) + ".</p></div>") +
+      fold(4, "Data-science view · how we know the model is good", ds);
+  }
+  function renderAction() {
+    var c = C[state.ci], n = c.nba;
+    var biz = picker() + '<div class="g g-64"><div class="nba"><p class="eyebrow">' + esc(c.id) + " · " + nm(S, n.stage) + "</p><h3>" + esc(n.action) + '</h3><p class="q">“' + esc(n.message) + '”</p><p class="small muted" style="margin:0"><b>Then:</b> ' + esc(n.then) + "</p></div>" +
+      '<div class="panel"><h4>Stage gate</h4><p class="small" style="margin:0">The detected stage decides whether products are shown. Monitor and review, Plan and Understand show none directly; Optimize and Transact show the L3 products from step 4.</p></div></div>';
+    var a = E.action;
+    var ds = card(a.model) + kpis([["Trigger-to-message delay", a.trigger_to_message_median_min + " min", "Median; p95 " + a.trigger_to_message_p95_min + " min"], ["Reply delay in conversation", a.reply_median_s + " s", "Median; p95 " + a.reply_p95_s + " s"], ["Grounded in house views", pct(a.grounded, 1), "Sampled messages"], ["Compliance review pass", pct(a.compliance), "Sampled messages"], ["Push uplift vs control", "+" + a.push_uplift_pts + " pts", "Randomized pushes against a holdout"], ["Push opt-out", pct(a.opt_out_monthly, 1), "Of customers per month"]]);
+    $("pg-action").innerHTML = head("Step 6 · Next best action", "Next best action:", "the stage decides what WoW does with the matched products, and how it says it") +
+      fold(1, "How it works", lanes("Stage gate, quiet hours, consent and push limits", "Writes the reply in the customer’s tone, grounded in house views; never picks the product", "The message, the products shown and the hand-off to the RM where needed"), true) +
+      fold(2, "Customer example · business view", biz, true) +
+      fold(3, "Model view · how the AI-based model gets there", '<div class="panel"><h4>What the model was given</h4><pre class="code">' + esc(JSON.stringify(n.context, null, 2)) + "</pre></div>") +
+      fold(4, "Data-science view · how we know it is good", ds);
+  }
+
+  /* ---------------- Navigation ---------------- */
+  var CUST_TABS = ["who", "matters", "interest", "product", "when", "action"];
+  function openStates(pg) { return Array.prototype.map.call(document.querySelectorAll("#pg-" + pg + " details"), function (d) { return d.open; }); }
+  function restore(pg, st) { Array.prototype.forEach.call(document.querySelectorAll("#pg-" + pg + " details"), function (d, i) { if (st[i] !== undefined) d.open = st[i]; }); }
+  function renderCustomerTabs() {
+    var R = { who: renderWho, matters: renderMatters, interest: renderInterest, product: renderProduct, when: renderWhen, action: renderAction };
+    CUST_TABS.forEach(function (t) { var st = openStates(t); R[t](); restore(t, st); });
+  }
+  function show() {
+    var h = (location.hash || "").replace("#", ""), pg = TABS.some(function (t) { return t[0] === h; }) ? h : "world";
+    TABS.forEach(function (t) { $("pg-" + t[0]).hidden = t[0] !== pg; });
+    Array.prototype.forEach.call($("stepper").querySelectorAll("button"), function (b) { b.setAttribute("aria-current", String(b.dataset.go === pg)); });
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (!b) return; if (location.hash === "#" + b.dataset.go) show(); else location.hash = b.dataset.go; });
+  document.addEventListener("change", function (e) { if (e.target.classList.contains("custsel")) { state.ci = +e.target.value; renderCustomerTabs(); } });
+  window.addEventListener("hashchange", show);
+  renderWorld(); renderModels(); renderCustomerTabs(); show();
+})();
+</script>
+</body>
+
+</html>

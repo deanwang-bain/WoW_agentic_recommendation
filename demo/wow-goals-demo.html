@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WoW hyper-personalization model: demo (v1.5)</title>
+<style>
+
+:root {
+  /* === Spacing — base-2 scale === */
+  --ds-space-01: 2px;
+  --ds-space-02: 4px;
+  --ds-space-03: 8px;
+  --ds-space-04: 16px;
+  --ds-space-05: 24px;
+  --ds-space-06: 32px;
+  --ds-space-07: 40px;
+  --ds-space-08: 48px;
+  --ds-space-09: 64px;
+  --ds-space-10: 80px;
+  --ds-space-11: 96px;
+  --ds-space-12: 160px;
+
+  /* === Type === */
+  --ds-font-sans: Arial, Helvetica, sans-serif;
+
+  /* === Primary colors === */
+  --ds-color-company-red:       #CC0000;
+  --ds-color-company-red-hover: #9D1B22;
+  --ds-color-black:             #121212;
+  --ds-color-white:             #FFFFFF;
+
+  /* === Text colors === */
+  --ds-text-black:    #000000;
+  --ds-text-dark:     #333333;
+  --ds-text-regular:  #717171;
+  --ds-text-body:     #616568;   /* color-card hex labels, secondary body */
+  --ds-text-helper:   #767676;   /* small-label helper text */
+  --ds-text-on-color: #FFFFFF;
+
+  /* === Neutral greys === */
+  --ds-gray-x-light:  #F9F9F9;   /* default input fill, subtle layer */
+  --ds-gray-light:    #ECECEC;   /* pill button border, dividers on tinted surfaces */
+  --ds-gray-medium:   #CCCCCC;
+  --ds-gray-dark:     #A3A3A3;
+  --ds-stroke:        #D8D8D8;   /* canonical card/divider stroke */
+
+  /* === Status / notification === */
+  --ds-success:       #07C29F;
+  --ds-success-light: #DAF2ED;
+  --ds-warning:       #F1C21B;
+  --ds-warning-light: #FEF7E8;
+  --ds-error:         #CC0000;   /* same hue as company red — pair with icon/label, never color alone */
+  --ds-error-light:   #F2DFD8;
+
+  /* === Surfaces & layers === */
+  --ds-background:        var(--ds-color-white);
+  --ds-background-hover:  rgba(0, 0, 0, 0.04);
+  --ds-layer-tinted:      var(--ds-gray-x-light);
+
+  /* === Card shadow (signature) === */
+  --ds-shadow-card: 0 14px 42px 0 rgba(8, 15, 52, 0.06);
+
+  /* === Layout offsets ===
+     Overridden locally when the artifact includes a top navigation bar
+     (e.g. set --ds-nav-height: 64px on :root). Used by the progress-bar
+     recipe to sit directly below the nav. */
+  --ds-nav-height: 0;
+
+  /* === Data-viz palette ===
+     For palette decisions, see references/charts.md. */
+
+  /* Company red — monochrome ramp (4 shades, light → dark) */
+  --ds-red-100: #FF6666;     /* ⚠️ Ramp-only — never standalone. See Color exception rules. */
+  --ds-red-200: #CC0000;   /* Company red — the HIGHLIGHT shade */
+  --ds-red-300: #990000;
+  --ds-red-400: #660000;
+
+  /* Beacon Violet — used in multi-series + diverging */
+  --ds-violet-100: #D5D6FF;   /* lightest lilac — common context/neutral series fill */
+  --ds-violet-200: #988FEC;
+  --ds-violet-300: #5E4ADC;   /* Beacon brand violet */
+
+  /* Expert Purple — anchors the dark end of diverging scales */
+  --ds-purple-100: #B4A2CB;
+  --ds-purple-200: #926F98;
+  --ds-purple-300: #4F0731;   /* Expert purple */
+
+  /* "Something to highlight" grey ramp (5 steps, light → dark) */
+  --ds-chart-gray-100: #D2D2D1;   /* lightest — default context fill on highlight charts */
+  --ds-chart-gray-200: #A5A5A4;
+  --ds-chart-gray-300: #777776;
+  --ds-chart-gray-400: #343432;
+  --ds-chart-gray-500: #000000;
+
+  /* Soft warm greys — RESERVED for "Other" segments and accent backgrounds */
+  --ds-other-100: #F2EEE9;
+  --ds-other-200: #DCD1C9;
+  --ds-other-300: #C6B3A8;
+
+  /* Diverging scale (Negative → Neutral → Positive), 7 steps.
+     ⚠️ Spectrum visualizations only — never as general series colors.
+     See Color exception rules. */
+  --ds-diverging-1: #4F0731;   /* Negative 1 — most negative (Expert purple) */
+  --ds-diverging-2: #7C4C76;
+  --ds-diverging-3: #A891BA;
+  --ds-diverging-4: #D5D6FF;   /* Neutral (lilac) */
+  --ds-diverging-5: #DDABD3;
+  --ds-diverging-6: #DD476D;
+  --ds-diverging-7: #FF0024;   /* Positive 1 — most positive */
+
+  /* === Exception color (opt-in only — see references/charts.md) === */
+  --ds-nps-red:        #CC0000;
+  --ds-nps-gray:       #979797;
+  --ds-nps-yellow:     #FFCC00;
+
+  /* === Surface modes === (see references/advanced-color.md for Expert Purple) */
+
+  /* Light mode (default) */
+  --ds-surface:           var(--ds-color-white);
+  --ds-surface-text:      var(--ds-text-dark);
+  --ds-surface-heading:   var(--ds-text-black);
+  --ds-surface-divider:   var(--ds-stroke);
+  --ds-surface-eyebrow:   var(--ds-color-company-red);
+}
+
+/* Expert Purple surface mode — opt in by setting data-surface="purple" on <body>. */
+[data-surface="purple"] {
+  --ds-surface:         #4F0731;
+  --ds-surface-text:    var(--ds-color-white);
+  --ds-surface-heading: var(--ds-color-white);
+  --ds-surface-divider: rgba(255, 255, 255, 0.15);
+  --ds-surface-eyebrow: var(--ds-color-white);
+  /* Consume the surface tokens here too — not only on html, body — so a region
+     works when data-surface="purple" is scoped to an inner element (e.g. a single
+     hero section on an otherwise white page), not just when it's on <body>. */
+  color: var(--ds-surface-text);
+  background: var(--ds-surface);
+}
+
+/* Apply base typography and surface tokens to the page. */
+html, body {
+  font-family: var(--ds-font-sans);
+  color: var(--ds-surface-text);
+  background: var(--ds-surface);
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+
+:root { box-sizing: border-box; color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 130px); }
+body { background: var(--ds-color-white); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 40; background: var(--ds-color-white); }
+.wrap { max-width: 1224px; margin: 0 auto; padding: 0 var(--ds-space-04); }
+@media (min-width: 640px) { .wrap { padding: 0 var(--ds-space-08); } }
+.eyebrow { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ds-surface-eyebrow); margin: 0 0 var(--ds-space-03); }
+h1 { font-size: 32px; line-height: 40px; margin: 0 0 var(--ds-space-03); color: var(--ds-text-black); }
+@media (min-width: 900px) { h1 { font-size: 36px; line-height: 43px; } }
+h2 { font-size: 21px; line-height: 28px; margin: 0 0 var(--ds-space-03); color: var(--ds-text-black); }
+@media (min-width: 900px) { h2 { font-size: 32px; line-height: 40px; } }
+h3 { font-size: 21px; line-height: 28px; margin: 0 0 var(--ds-space-03); color: var(--ds-text-black); }
+h4 { font-size: 18px; line-height: 26px; margin: 0 0 var(--ds-space-02); color: var(--ds-text-black); }
+p { margin: 0 0 var(--ds-space-03); }
+.lead { font-size: 18px; line-height: 28px; color: var(--ds-text-dark); max-width: 820px; }
+@media (min-width: 900px) { .lead { font-size: 21px; } }
+.small, .small p, .small li { font-size: 15px; line-height: 22px; }
+.muted { color: var(--ds-text-regular); }
+a { color: var(--ds-color-company-red); font-weight: 700; text-underline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--ds-color-company-red); outline-offset: 2px; }
+
+/* ---------- Sticky bar: client + steps ---------- */
+.ctl { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: var(--ds-color-white); border-bottom: 1px solid var(--ds-stroke); }
+.ctl-row { display: flex; align-items: center; gap: var(--ds-space-03) var(--ds-space-04); padding: var(--ds-space-03) 0; overflow-x: auto; scrollbar-width: none; }
+.ctl-row::-webkit-scrollbar { display: none; }
+.ctl .lab { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); flex-shrink: 0; }
+.title-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ds-space-04); padding-top: var(--ds-space-03); }
+.title-row b { font-size: 15px; line-height: 22px; color: var(--ds-text-black); }
+.title-row span { font-size: 13px; line-height: 18px; color: var(--ds-text-regular); white-space: nowrap; }
+.pills { display: flex; gap: var(--ds-space-03); flex-wrap: nowrap; }
+.ds-btn--pill { font-family: var(--ds-font-sans); font-size: 15px; font-weight: 700; line-height: 21px; padding: var(--ds-space-03) var(--ds-space-04); border-radius: 45px; border: 2px solid var(--ds-gray-light); background: var(--ds-color-white); color: var(--ds-color-company-red); min-height: 44px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.ds-btn--pill:hover, .ds-btn--pill[aria-pressed="true"] { background: var(--ds-color-company-red); border-color: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.stepper { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--ds-stroke); }
+.stepper::-webkit-scrollbar { display: none; }
+.stepper button { font-family: var(--ds-font-sans); font-size: 15px; line-height: 21px; font-weight: 700; color: var(--ds-text-regular); background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px var(--ds-space-04) 9px; min-height: 48px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.stepper button:hover { color: var(--ds-text-black); }
+.stepper button[aria-current="true"] { color: var(--ds-text-black); border-bottom-color: var(--ds-color-company-red); }
+.stepper .num { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; font-size: 13px; margin-right: 6px; border: 1.5px solid currentColor; }
+.stepper button[aria-current="true"] .num { background: var(--ds-color-company-red); border-color: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+
+/* ---------- Pages ---------- */
+.page { padding: var(--ds-space-06) 0 var(--ds-space-08); }
+.page-head { border-bottom: 1px solid var(--ds-color-company-red); padding-bottom: var(--ds-space-04); margin-bottom: var(--ds-space-05); }
+.page-head h2 .topic { color: var(--ds-color-company-red); }
+.page-head p { margin: var(--ds-space-03) 0 0; }
+.io { display: grid; grid-template-columns: 1fr; border-top: 1px solid var(--ds-stroke); border-bottom: 1px solid var(--ds-stroke); margin-bottom: var(--ds-space-06); }
+@media (min-width: 900px) { .io { grid-template-columns: 1fr 1fr 1fr; } .io > div + div { border-left: 1px solid var(--ds-stroke); } }
+.io > div { padding: var(--ds-space-03) var(--ds-space-04); }
+@media (max-width: 899px) { .io > div + div { border-top: 1px solid var(--ds-stroke); } }
+.io .k { display: block; font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); }
+.io .v { display: block; font-size: 15px; line-height: 22px; color: var(--ds-text-black); }
+.pager { display: flex; justify-content: space-between; gap: var(--ds-space-04); margin-top: var(--ds-space-08); padding-top: var(--ds-space-04); border-top: 1px solid var(--ds-stroke); }
+.colhead { font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); padding-bottom: var(--ds-space-03); border-bottom: 1px solid var(--ds-color-black); margin: 0 0 var(--ds-space-04); }
+.g { display: grid; gap: var(--ds-space-05); grid-template-columns: 1fr; }
+@media (min-width: 900px) { .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g-73 { grid-template-columns: 7fr 5fr; } .g-46 { grid-template-columns: 4fr 6fr; } .g-64 { grid-template-columns: 6fr 4fr; } }
+.block { margin-top: var(--ds-space-06); }
+.ds-card { background: var(--ds-color-white); border: 1px solid var(--ds-stroke); border-radius: 4px; box-shadow: var(--ds-shadow-card); padding: var(--ds-space-04); }
+.demo { background: var(--ds-gray-x-light); padding: var(--ds-space-05) var(--ds-space-04); }
+@media (min-width: 640px) { .demo { padding: var(--ds-space-05); } }
+.panel { background: var(--ds-color-white); border: 1px solid var(--ds-stroke); padding: var(--ds-space-04); }
+.ruletag { display: inline-block; font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px var(--ds-space-03); background: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.read { font-size: 15px; line-height: 22px; color: var(--ds-text-dark); border-left: 4px solid var(--ds-color-company-red); background: var(--ds-color-white); padding: var(--ds-space-03) var(--ds-space-04); margin: 0 0 var(--ds-space-05); }
+.read b { color: var(--ds-text-black); }
+.ds-btn { font-family: var(--ds-font-sans); font-size: 14px; font-weight: 700; line-height: 16px; text-transform: uppercase; padding: 0 var(--ds-space-05); border: 1px solid transparent; border-radius: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-height: 56px; }
+.ds-btn--red { background: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.ds-btn--red:hover { background: var(--ds-color-company-red-hover); }
+.ds-btn--white { background: var(--ds-color-white); color: var(--ds-color-company-red); border-color: var(--ds-stroke); }
+.ds-btn--white:hover { background: var(--ds-color-company-red-hover); color: var(--ds-text-on-color); border-color: var(--ds-color-company-red-hover); }
+.ds-btn:disabled { background: var(--ds-gray-light); color: var(--ds-text-regular); border-color: var(--ds-gray-light); cursor: default; }
+.btnrow { display: flex; flex-wrap: wrap; gap: var(--ds-space-03); margin-bottom: var(--ds-space-04); }
+.switch { display: inline-flex; align-items: center; gap: var(--ds-space-03); font-size: 15px; line-height: 22px; color: var(--ds-text-dark); min-height: 44px; cursor: pointer; }
+.switch input { width: 20px; height: 20px; accent-color: var(--ds-color-company-red); }
+details { margin-top: var(--ds-space-05); }
+summary { cursor: pointer; font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); min-height: 44px; display: flex; align-items: center; gap: var(--ds-space-03); list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+"; display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border: 1.5px solid var(--ds-color-black); font-size: 18px; line-height: 1; flex-shrink: 0; }
+details[open] > summary::before { content: "−"; }
+
+/* ---------- Tags ---------- */
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; font-weight: 700; padding: 1px var(--ds-space-03); border: 1px solid var(--ds-stroke); color: var(--ds-text-dark); background: var(--ds-color-white); white-space: nowrap; vertical-align: middle; }
+.tag--rule { background: var(--ds-violet-100); border-color: var(--ds-violet-100); color: var(--ds-text-black); }
+.tag--ml { background: var(--ds-purple-100); border-color: var(--ds-purple-100); color: var(--ds-text-black); }
+.tag--genai { background: var(--ds-other-200); border-color: var(--ds-other-200); color: var(--ds-text-black); }
+.tag--stated { background: var(--ds-color-white); border-color: var(--ds-gray-dark); color: var(--ds-text-black); }
+.tag--block { background: var(--ds-color-company-red); border-color: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.tag--route { border-color: var(--ds-color-black); color: var(--ds-text-black); }
+.tag--down { border-style: dashed; border-color: var(--ds-gray-dark); }
+.tag--pick { background: var(--ds-color-black); border-color: var(--ds-color-black); color: var(--ds-text-on-color); }
+.tag svg { width: 12px; height: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--ds-space-03) var(--ds-space-05); font-size: 15px; line-height: 22px; color: var(--ds-text-dark); margin: var(--ds-space-03) 0; align-items: center; }
+.legend .sw { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; margin-right: var(--ds-space-03); }
+
+/* ---------- Bars ---------- */
+.bars { display: grid; gap: var(--ds-space-04); }
+.bar-label { display: flex; justify-content: space-between; gap: var(--ds-space-03); font-size: 15px; line-height: 22px; color: var(--ds-text-dark); flex-wrap: wrap; align-items: center; }
+.bar-track { height: 14px; background: var(--ds-gray-x-light); margin-top: 2px; display: flex; }
+.bar-fill { height: 100%; background: var(--ds-chart-gray-100); transition: width 250ms; }
+.bar-fill.hl { background: var(--ds-red-200); }
+.bar-val { font-weight: 700; color: var(--ds-text-black); font-variant-numeric: tabular-nums; }
+.ev { font-size: 13px; line-height: 18px; color: var(--ds-text-regular); display: block; margin-top: 2px; }
+.seg1 { background: var(--ds-red-100); } .seg2 { background: var(--ds-red-200); } .seg3 { background: var(--ds-red-400); }
+
+/* Goal tree (step 1) */
+.goal { padding: var(--ds-space-04) 0; border-top: 1px solid var(--ds-stroke); }
+.goal:first-child { border-top: 0; padding-top: 0; }
+.goal .gh { display: grid; grid-template-columns: 1fr auto; gap: var(--ds-space-03); align-items: center; }
+.goal .gn { font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); display: flex; gap: var(--ds-space-03); align-items: center; flex-wrap: wrap; }
+.goal .gaps { margin: var(--ds-space-03) 0 0 var(--ds-space-05); padding-left: var(--ds-space-04); border-left: 2px solid var(--ds-stroke); display: grid; gap: var(--ds-space-03); }
+.goal .nogap { font-size: 15px; line-height: 22px; color: var(--ds-text-regular); }
+
+/* ---------- Tables ---------- */
+.scroll-x { overflow-x: auto; }
+.ds-table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 22px; }
+.ds-table th { text-align: left; font-weight: 700; padding: var(--ds-space-03) var(--ds-space-04) var(--ds-space-03) 0; border-bottom: 1px solid var(--ds-color-black); color: var(--ds-text-black); vertical-align: bottom; }
+.ds-table td { padding: var(--ds-space-03) var(--ds-space-04) var(--ds-space-03) 0; border-bottom: 1px solid var(--ds-stroke); color: var(--ds-text-dark); vertical-align: top; }
+.ds-table td.lab { font-weight: 700; color: var(--ds-text-black); }
+.ds-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ds-table tr.cur td { background: var(--ds-gray-x-light); color: var(--ds-text-black); font-weight: 700; }
+.ds-table tr.cur td:first-child { box-shadow: inset 4px 0 0 var(--ds-color-company-red); padding-left: var(--ds-space-03); }
+
+/* Heatmap */
+.hm { border-collapse: separate; border-spacing: 3px; font-size: 13px; line-height: 16px; }
+.hm th { font-weight: 700; color: var(--ds-text-dark); text-align: center; padding: 4px; vertical-align: bottom; min-width: 64px; }
+.hm th.on { color: var(--ds-text-black); box-shadow: inset 0 -3px 0 var(--ds-color-company-red); }
+.hm td { text-align: center; padding: 6px 4px; min-width: 64px; font-variant-numeric: tabular-nums; }
+.hm td.rl { text-align: left; font-weight: 700; color: var(--ds-text-black); white-space: nowrap; padding-right: var(--ds-space-03); }
+.h0 { background: var(--ds-gray-x-light); color: var(--ds-text-regular); }
+.h1 { background: var(--ds-red-100); color: var(--ds-text-black); }
+.h2 { background: var(--ds-red-200); color: var(--ds-text-on-color); }
+.h3 { background: var(--ds-red-300); color: var(--ds-text-on-color); }
+.h4 { background: var(--ds-red-400); color: var(--ds-text-on-color); }
+
+/* Product path (step 3) */
+.path { display: grid; grid-template-columns: 1fr; gap: var(--ds-space-02); align-items: stretch; }
+@media (min-width: 900px) { .path { grid-template-columns: 1fr auto 1.3fr auto 1.6fr; } }
+.path .lvl { border: 1px solid var(--ds-stroke); background: var(--ds-color-white); padding: var(--ds-space-03) var(--ds-space-04); }
+.path .lvl .k { display: block; font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); }
+.path .lvl .t { display: block; font-size: 16px; line-height: 24px; font-weight: 700; color: var(--ds-text-black); }
+.path .lvl.sku { border: 2px solid var(--ds-color-black); }
+.path .arr { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; padding: 0 var(--ds-space-02); }
+.path .arr::before { content: "↓"; }
+@media (min-width: 900px) { .path .arr::before { content: "→"; } }
+.pathwrap { padding: var(--ds-space-04) 0; border-top: 1px solid var(--ds-stroke); }
+.pathwrap:first-child { border-top: 0; padding-top: 0; }
+.ph { display: grid; gap: var(--ds-space-04); grid-template-columns: 1fr; }
+@media (min-width: 640px) { .ph { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1100px) { .ph { grid-template-columns: repeat(3, 1fr); } }
+.ac h4 { display: flex; justify-content: space-between; gap: 8px; }
+.fam { border-top: 1px solid var(--ds-stroke); padding: var(--ds-space-03) 0 var(--ds-space-03) var(--ds-space-03); }
+.fam.rec { box-shadow: inset 4px 0 0 var(--ds-color-company-red); }
+.fam .fn { font-size: 15px; line-height: 22px; font-weight: 700; color: var(--ds-text-black); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.fam.mute .fn { color: var(--ds-text-regular); font-weight: 400; }
+.fam ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 20px; color: var(--ds-text-regular); }
+.fam li.sel { color: var(--ds-text-black); font-weight: 700; }
+
+/* Stage model */
+.hub { max-width: 440px; margin: 0 auto; }
+.hub svg { width: 100%; height: auto; display: block; }
+.hub text { font-family: var(--ds-font-sans); font-size: 13px; }
+.events { list-style: none; margin: 0; padding: 0; }
+.events li { display: grid; grid-template-columns: 28px 1fr auto; gap: var(--ds-space-03); align-items: start; padding: var(--ds-space-03) 0; border-bottom: 1px solid var(--ds-stroke); font-size: 15px; line-height: 22px; color: var(--ds-text-regular); }
+.events li.done { color: var(--ds-text-dark); }
+.events li.cur { color: var(--ds-text-black); font-weight: 700; }
+.events .n { font-weight: 700; color: var(--ds-text-helper); }
+.nba { border-left: 4px solid var(--ds-color-company-red); background: var(--ds-color-white); padding: var(--ds-space-04); }
+.nba .q { font-size: 18px; line-height: 26px; color: var(--ds-text-black); margin: var(--ds-space-03) 0; }
+
+/* ---------- Methodology diagram ---------- */
+.method { display: grid; grid-template-columns: 1fr; gap: var(--ds-space-04); }
+@media (min-width: 1000px) { .method { grid-template-columns: 1fr 40px 220px; align-items: center; } }
+.lanes { display: grid; gap: var(--ds-space-05); }
+.lane-lab { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); margin-bottom: var(--ds-space-03); }
+.mrow { display: flex; flex-direction: column; gap: 0; }
+@media (min-width: 1000px) { .mrow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr auto 1fr auto 1fr; align-items: stretch; } .mrow .wide { grid-column: 3 / 10; } }
+.mnode { flex: 1; text-align: left; font-family: var(--ds-font-sans); background: var(--ds-color-white); border: 1px solid var(--ds-stroke); padding: var(--ds-space-03); cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mnode:hover { border-color: var(--ds-color-company-red); }
+.mnode.out { border: 2px solid var(--ds-color-black); }
+.mnode.plain { cursor: default; background: var(--ds-gray-x-light); border-color: var(--ds-gray-x-light); }
+.mnode.plain:hover { border-color: var(--ds-gray-x-light); }
+.mnode .st { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ds-color-company-red); }
+.mnode .t { font-size: 15px; line-height: 21px; font-weight: 700; color: var(--ds-text-black); }
+.mnode .d { font-size: 13px; line-height: 18px; color: var(--ds-text-dark); }
+.mnode .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 4px; }
+.marr { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; line-height: 24px; padding: 2px 0; flex: 0 0 auto; }
+.marr::before { content: "↓"; }
+@media (min-width: 1000px) { .marr { padding: 0 4px; } .marr::before { content: "→"; } }
+.join { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; }
+.join::before { content: "↓"; }
+@media (min-width: 1000px) { .join::before { content: "→"; } }
+.loop { margin-top: var(--ds-space-04); border: 1px dashed var(--ds-gray-dark); padding: var(--ds-space-03) var(--ds-space-04); font-size: 15px; line-height: 22px; color: var(--ds-text-dark); }
+.loop b { color: var(--ds-text-black); }
+.idea { border-top: 3px solid var(--ds-color-black); padding-top: var(--ds-space-03); }
+.idea p { font-size: 15px; line-height: 22px; color: var(--ds-text-dark); }
+footer { border-top: 1px solid var(--ds-stroke); padding: var(--ds-space-05) 0 var(--ds-space-08); }
+
+/* ---------- v1.2 additions ---------- */
+.stepper button { padding-left: var(--ds-space-03); padding-right: var(--ds-space-03); }
+.stepper { display: block; overflow: visible; }
+.stepper .srow { display: flex; overflow-x: auto; scrollbar-width: none; }
+.stepper .srow::-webkit-scrollbar { display: none; }
+.stepper .srow + .srow { border-top: 1px solid var(--ds-gray-light); }
+.stepper .srow.top button { min-height: 44px; padding-top: 10px; padding-bottom: 7px; }
+.mg .cell.gx { box-shadow: inset 4px 0 0 var(--ds-other-300); padding-left: var(--ds-space-04); }
+.mg .cell .tag--genai { margin-bottom: 4px; }
+/* Rules and ML engines drawn as parallel tracks that merge into the output */
+.lanes2 { display: grid; gap: var(--ds-space-03); grid-template-columns: 1fr 1fr; margin-bottom: var(--ds-space-06); align-items: stretch; }
+.lanes2 > .lane.r { grid-column: 1; grid-row: 1; }
+.lanes2 > .lane.m, .lanes2 > .lane.g { grid-column: 2; grid-row: 1; }
+.lanes2 > .lanearr { grid-column: 1 / 3; grid-row: 2; }
+.lanes2 > .lane.out { grid-column: 1 / 3; grid-row: 3; }
+@media (min-width: 900px) {
+  .lanes2 { grid-template-columns: 2fr 40px 1fr; row-gap: var(--ds-space-03); column-gap: 0; }
+  .lanes2 > .lane.r { grid-column: 1; grid-row: 1; }
+  .lanes2 > .lane.m, .lanes2 > .lane.g { grid-column: 1; grid-row: 2; }
+  .lanes2 > .lanearr { grid-column: 2; grid-row: 1 / 3; box-shadow: inset 2px 0 0 var(--ds-color-black); margin: var(--ds-space-04) 0; }
+  .lanes2 > .lane.out { grid-column: 3; grid-row: 1 / 3; display: flex; flex-direction: column; justify-content: center; }
+}
+.lane { border: 1px solid var(--ds-stroke); background: var(--ds-color-white); padding: var(--ds-space-04); }
+.lane.r { box-shadow: inset 4px 0 0 var(--ds-violet-200); }
+.lane.m { box-shadow: inset 4px 0 0 var(--ds-purple-200); }
+.lane.g { box-shadow: inset 4px 0 0 var(--ds-other-300); }
+.lane.out { border: 2px solid var(--ds-color-black); }
+.lane p { font-size: 15px; line-height: 22px; color: var(--ds-text-dark); margin: var(--ds-space-03) 0 0; }
+.lane .k { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); }
+.lanearr { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; }
+.rrow { display: grid; grid-template-columns: 1fr 128px; gap: var(--ds-space-04); align-items: center; }
+.rrow .rtag { display: flex; align-items: center; }
+.rrow.rh { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); }
+@media (max-width: 639px) { .rrow { grid-template-columns: 1fr 100px; gap: var(--ds-space-03); } }
+.lanearr::before { content: "↓"; }
+@media (min-width: 900px) { .lanearr::before { content: "→"; } }
+.parallel { font-size: 13px; line-height: 18px; color: var(--ds-text-helper); font-weight: 700; text-transform: uppercase; margin: 0 0 var(--ds-space-03); }
+.excust { border-top: 3px solid var(--ds-color-black); padding-top: var(--ds-space-04); margin-top: var(--ds-space-04); }
+.excust .exh { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-03) var(--ds-space-04); margin-bottom: var(--ds-space-04); }
+.excust .exh h3 { margin: 0; }
+.custpick { display: flex; flex-wrap: wrap; gap: var(--ds-space-03); }
+.custpick .ds-btn--pill { flex-shrink: 0; }
+@media (max-width: 899px) { .custpick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; } .custpick::-webkit-scrollbar { display: none; } }
+.prof { display: grid; gap: var(--ds-space-05); grid-template-columns: 1fr; }
+@media (min-width: 900px) { .prof { grid-template-columns: 1fr 1fr 1.4fr; } }
+.kv { margin: 0; }
+.kv div { display: grid; grid-template-columns: 1fr; gap: 2px; padding: var(--ds-space-03) 0; border-top: 1px solid var(--ds-stroke); }
+.kv div:first-child { border-top: 0; padding-top: 0; }
+.kv dt { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ds-text-helper); text-transform: uppercase; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.kv dd { margin: 0; font-size: 15px; line-height: 22px; color: var(--ds-text-dark); }
+.seg { display: grid; gap: var(--ds-space-03); grid-template-columns: 1fr; margin-top: var(--ds-space-05); }
+@media (min-width: 900px) { .seg { grid-template-columns: 1fr 1fr; } }
+.seg > div { border: 1px solid var(--ds-stroke); padding: var(--ds-space-04); background: var(--ds-color-white); }
+.seg .t { display: block; font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); margin-top: 4px; }
+.prio { font-size: 13px; line-height: 18px; font-weight: 700; padding: 1px var(--ds-space-03); border: 1px solid var(--ds-color-black); color: var(--ds-text-black); }
+.prio.hi { background: var(--ds-color-company-red); border-color: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.cat { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); display: block; }
+/* Overview grid: steps across, rules and ML engines in parallel */
+.mg { display: grid; gap: var(--ds-space-02); grid-template-columns: 1fr; }
+@media (min-width: 1000px) {
+  .mg { grid-template-columns: 120px repeat(6, 1fr); gap: var(--ds-space-03); }
+  .mg > [style*="--c"] { grid-column: var(--c); grid-row: var(--r); }
+}
+.mg .rl { display: none; }
+@media (min-width: 1000px) { .mg .rl { display: flex; align-items: center; font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); } }
+.mg .hd { text-align: left; font-family: var(--ds-font-sans); background: none; border: 0; border-bottom: 2px solid var(--ds-color-black); padding: var(--ds-space-03) 0; cursor: pointer; font-size: 15px; line-height: 21px; font-weight: 700; color: var(--ds-text-black); min-height: 44px; }
+.mg .hd:hover { color: var(--ds-color-company-red); }
+.mg .hd .n { color: var(--ds-color-company-red); margin-right: 4px; }
+@media (max-width: 999px) { .mg .hd { margin-top: var(--ds-space-04); } }
+.mg .cell { border: 1px solid var(--ds-stroke); background: var(--ds-color-white); padding: var(--ds-space-03); font-size: 13px; line-height: 18px; color: var(--ds-text-dark); }
+.mg .cell.r { box-shadow: inset 4px 0 0 var(--ds-violet-200); padding-left: var(--ds-space-04); }
+.mg .cell.m { box-shadow: inset 4px 0 0 var(--ds-purple-200); padding-left: var(--ds-space-04); }
+.mg .cell.o { border: 2px solid var(--ds-color-black); font-weight: 700; color: var(--ds-text-black); }
+.mg .cell .ml { display: inline-block; margin-bottom: 4px; }
+@media (min-width: 1000px) { .mg .cell .ml { display: none; } }
+.mg .arrow { display: flex; align-items: center; justify-content: center; color: var(--ds-text-regular); font-size: 18px; }
+.mg .arrow::before { content: "↓"; }
+@media (min-width: 1000px) { .mg .arrow::before { content: "→"; } }
+.mg .nba-n { border: 2px solid var(--ds-color-black); background: var(--ds-color-white); padding: var(--ds-space-04); text-align: left; font-family: var(--ds-font-sans); cursor: pointer; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.mg .nba-n:hover { border-color: var(--ds-color-company-red); }
+.mg .nba-n .t { font-size: 18px; line-height: 26px; font-weight: 700; color: var(--ds-text-black); }
+.mg .nba-n .d { font-size: 13px; line-height: 18px; color: var(--ds-text-dark); }
+
+/* ---------- v1.3: four views per step ---------- */
+.vlabel { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ds-text-black); display: flex; align-items: center; gap: var(--ds-space-03); margin: 0 0 var(--ds-space-04); }
+.vnum { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; background: var(--ds-color-black); color: var(--ds-text-on-color); font-size: 12px; letter-spacing: 0; flex-shrink: 0; }
+.view { border-top: 3px solid var(--ds-color-black); padding-top: var(--ds-space-04); margin-top: var(--ds-space-07); }
+.excust { margin-top: var(--ds-space-07); }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ds-stroke); border-bottom: 1px solid var(--ds-stroke); background: var(--ds-color-white); align-self: start; }
+.kpis > div { padding: var(--ds-space-04); border-right: 1px solid var(--ds-stroke); }
+.kpis > div:nth-child(2n) { border-right: 0; }
+.kpis.k1 { grid-template-columns: 1fr; }
+.kpis.k1 > div { border-right: 0; border-bottom: 1px solid var(--ds-stroke); }
+.kpis.k1 > div:last-child { border-bottom: 0; }
+@media (min-width: 900px) { .kpis.k4 { grid-template-columns: repeat(4, 1fr); } .kpis.k4 > div { border-right: 1px solid var(--ds-stroke); } .kpis.k4 > div:last-child { border-right: 0; } }
+@media (max-width: 899px) { .kpis.k4 > div:nth-child(-n+2) { border-bottom: 1px solid var(--ds-stroke); } }
+.kpis .l { display: block; font-size: 13px; line-height: 18px; color: var(--ds-text-regular); }
+.kpis .v { display: block; font-size: 32px; line-height: 40px; font-weight: 700; color: var(--ds-text-black); }
+.kpis .s { display: block; font-size: 13px; line-height: 18px; color: var(--ds-text-dark); }
+.code { font-family: var(--ds-font-sans); font-size: 13px; line-height: 20px; color: var(--ds-text-dark); white-space: pre-wrap; word-break: break-word; background: var(--ds-gray-x-light); border: 1px solid var(--ds-stroke); padding: var(--ds-space-04); margin: 0; max-height: 380px; overflow: auto; }
+.bar-fill.vi { background: var(--ds-violet-200); }
+.bar-track .sp { height: 100%; flex-shrink: 0; }
+.checks > div { display: flex; gap: var(--ds-space-03); align-items: flex-start; font-size: 15px; line-height: 22px; padding: var(--ds-space-03) 0; border-bottom: 1px solid var(--ds-stroke); color: var(--ds-text-dark); }
+.checks svg { flex-shrink: 0; margin-top: 3px; }
+
+/* ---------- v1.4: foldable sections ---------- */
+details.fold { border-top: 3px solid var(--ds-color-black); margin-top: var(--ds-space-06); padding-top: var(--ds-space-02); }
+details.fold > summary { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ds-text-black); gap: var(--ds-space-03); margin: 0; }
+details.fold > summary::before { width: 22px; height: 22px; font-size: 16px; }
+details.fold[open] > summary { margin-bottom: var(--ds-space-04); }
+details.fold .excust { border-top: 0; margin-top: 0; padding-top: 0; }
+details.sub { margin-top: var(--ds-space-04); }
+details.sub > summary { font-size: 15px; line-height: 22px; }
+.st-ok { background: var(--ds-success); color: var(--ds-text-on-color); }
+.st-part { background: var(--ds-warning); color: var(--ds-text-black); }
+.st-miss { background: var(--ds-color-company-red); color: var(--ds-text-on-color); }
+.pair { display: grid; grid-template-columns: 1fr; gap: 3px; }
+.pair .bar-track { height: 10px; }
+.g > * { min-width: 0; }
+a.ref { color: var(--ds-color-company-red); font-weight: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a.ref:hover { color: var(--ds-color-company-red-hover); }
+.mcard { margin-bottom: var(--ds-space-05); }
+.mcard .k { color: var(--ds-color-company-red); }
+@media (min-width: 900px) { .kpis.k3 { grid-template-columns: repeat(3, 1fr); } .kpis.k3 > div { border-right: 1px solid var(--ds-stroke); border-bottom: 1px solid var(--ds-stroke); } .kpis.k3 > div:nth-child(3n) { border-right: 0; } .kpis.k3 > div:nth-last-child(-n+3) { border-bottom: 0; } }
+</style>
+</head>
+<body>
+
+<div class="ctl">
+  <div class="wrap"><div class="title-row" style="padding-bottom:var(--ds-space-02)"><b>WoW hyper-personalization model</b><span>Demo · v1.5 · Synthetic data</span></div></div>
+  <div class="wrap"><nav class="stepper" id="stepper" aria-label="Steps"></nav></div>
+</div>
+
+<main class="wrap">
+
+<!-- ================= Overview ================= -->
+<section class="page" id="pg-overview">
+  <div class="page-head">
+    <p class="eyebrow">Overall approach</p>
+    <h2>Who the customer is and what matters to them decide <span class="topic">what we show</span>; their journey stage decides <span class="topic">how we say it</span></h2>
+    <p class="lead">Rule-based logic and AI-based models run in parallel at every step. Rule-based logic is available immediately; AI-based models need historical data to collect and train on, then learn from people like you. Select a step to open it.</p>
+  </div>
+  <div class="mg" id="mgrid"></div>
+  <div class="loop"><b>Feedback loop:</b> every product shown is logged. Whether the concern was resolved and the product held for 90 days retrains the AI-based models; confirmed stages retrain the stage model. Profiles refresh in a daily batch.</div>
+  <div class="legend"><span><span class="tag tag--rule">Rule-based</span> deterministic, available immediately</span><span><span class="tag tag--ml">AI-based</span> needs historical data to collect and train on</span></div>
+  <div class="g g3 block">
+    <div class="idea"><h4>A segment of one</h4><p>Each customer is a mix of financial goals and concerns at different priorities, not a single segment label.</p></div>
+    <div class="idea"><h4>Match to concerns</h4><p>L1 and L2 products are scored by how well they resolved the same concerns for similar customers; rules then pick the L3 product.</p></div>
+    <div class="idea"><h4>Monitor and review is always on</h4><p>The customer rests in monitor and review and can move into Plan, Understand, Optimize or Transact; the stage decides what WoW shows.</p></div>
+  </div>
+  <p class="small muted block">Each step has four views: how it works, a customer example (business view), how the AI-based model gets there (model view), and how we know the model is good (data-science view).</p>
+  <div class="pager"><span></span><button class="ds-btn ds-btn--red" data-go="who">Start: step 1</button></div>
+</section>
+
+<!-- ================= Step 1 ================= -->
+<section class="page" id="pg-who" hidden>
+  <div class="page-head"><p class="eyebrow">Step 1 · Who you are</p><h2><span class="topic">Who you are:</span> demographics, relationship and behaviors place each customer in a behavioral segment</h2></div>
+  <div class="io"><div><span class="k">Input</span><span class="v">Demographics, relationship with the bank, spending and trading behavior, app use</span></div><div><span class="k">Method</span><span class="v">Rule-based and AI-based, in parallel</span></div><div><span class="k">Output</span><span class="v">Customer profile and behavioral segment, refreshed daily</span></div></div>
+  <details class="fold" open><summary><span class="vnum">1</span>How it works</summary>
+  <div class="lanes2">
+    <div class="lane r"><span class="tag tag--rule">Rule-based</span><p>Tier, age band, life stage and products held, straight from bank records</p></div>
+    <div class="lane m"><span class="tag tag--ml">AI-based</span><p>Behavioral profile (lifestyle, family values, risk tolerance, financial literacy, tech savviness) and a behavioral segment, by clustering</p></div>
+    <span class="lanearr" aria-hidden="true"></span>
+    <div class="lane out"><span class="k">Output</span><p>A profile with a rule-based segment and a behavioral segment, each with its source</p></div>
+  </div>
+  </details>
+  <details class="fold" open><summary><span class="vnum">2</span>Customer example · business view</summary>
+  <div class="excust"><div class="exh"><div class="custpick"></div></div>
+    <p class="small" data-line></p>
+    <label class="switch"><input type="checkbox" class="mlChk" checked> Include AI-derived items</label>
+    <div class="panel block"><div class="prof" id="profile"></div><div class="seg" id="segBox"></div></div>
+  </div>
+  </details>
+  <details class="fold"><summary><span class="vnum">3</span>Model view · how the AI-based model gets there</summary>
+    <p class="small">A Gaussian mixture model clusters 90 days of behavior in the daily batch. Each customer gets a probability for every segment; the highest is the label, and low-confidence customers get neutral defaults.</p>
+    <div class="g g2"><div class="panel"><h4>Segment membership for this customer</h4><div class="bars" id="mv-who-bars"></div></div><div class="panel"><h4>What puts them there: customer vs segment average</h4><div class="scroll-x"><table class="ds-table" id="mv-who-table"></table></div></div></div>
+  </details>
+  <details class="fold"><summary><span class="vnum">4</span>Data-science view · how we know the model is good</summary>
+    <div class="io mcard"><div><span class="k">Model we may use</span><span class="v">Gaussian mixture model (or k-means) on behavioral features</span></div><div><span class="k">Learns from</span><span class="v">90 days of spending, trading, app use and RM contact</span></div><div><span class="k">Labels needed</span><span class="v">None: unsupervised</span></div></div>
+    
+    <div class="kpis k4"><div><span class="l">Silhouette score</span><span class="v">0.41</span><span class="s">Target above 0.35: segments are distinct</span></div><div><span class="l">Month-on-month stability</span><span class="v">88%</span><span class="s">Customers keeping their segment; target above 85%</span></div><div><span class="l">Smallest segment</span><span class="v">9%</span><span class="s">Of customers; target above 5%, so no segment is too thin to act on</span></div><div><span class="l">Behavior separation</span><span class="v">2.4×</span><span class="s">Spread in take-up rates across segments; segments must behave differently</span></div></div>
+    <p class="small muted" style="margin-top:var(--ds-space-03)">How we test: re-cluster on a held-out month and compare assignments; review segment profiles with RMs. Figures illustrative.</p>
+  </details>
+  <div class="pager"><button class="ds-btn ds-btn--white" data-go="overview">Back</button><button class="ds-btn ds-btn--red" data-go="matters">Next: step 2</button></div>
+</section>
+
+<!-- ================= Step 2 ================= -->
+<section class="page" id="pg-matters" hidden>
+  <div class="page-head"><p class="eyebrow">Step 2 · What matters to you</p><h2><span class="topic">What matters to you:</span> financial goals, and the concerns that stand between the customer and each goal</h2></div>
+  <div class="io"><div><span class="k">Input</span><span class="v">Profile from step 1; holdings, cash flows, policies, stated goals, conversations</span></div><div><span class="k">Method</span><span class="v">Rule-based and AI-based, in parallel</span></div><div><span class="k">Output</span><span class="v">Each goal and concern scored High, Medium or Low, with supporting indicators</span></div></div>
+  <details class="fold" open><summary><span class="vnum">1</span>How it works</summary>
+  <div class="lanes2">
+    <div class="lane r"><span class="tag tag--rule">Rule-based</span><p>Concerns that can be measured: idle cash above plan, concentration, large maturities, risk above profile</p></div>
+    <div class="lane m"><span class="tag tag--ml">AI-based</span><p>Goals and concerns the customer hasn’t stated, inferred from behavior and conversations, each with a confidence</p></div>
+    <span class="lanearr" aria-hidden="true"></span>
+    <div class="lane out"><span class="k">Output</span><p>A segment of one: every goal and concern with a priority</p></div>
+  </div>
+  </details>
+  <details class="fold" open><summary><span class="vnum">2</span>Customer example · business view</summary>
+  <div class="excust"><div class="exh"><div class="custpick"></div></div>
+    <p class="small" data-line></p>
+    <label class="switch"><input type="checkbox" class="mlChk" checked> Include AI-inferred goals and concerns</label>
+    <div class="panel block" id="goalTree"></div>
+    <div class="legend"><span><span class="tag tag--stated">Stated</span> from fact-find</span><span><span class="tag tag--rule">Rule</span> computed from data</span><span><span class="tag tag--ml">AI</span> inferred, with confidence</span></div>
+  </div>
+  </details>
+  <details class="fold"><summary><span class="vnum">3</span>Model view · how the AI-based model gets there</summary>
+    <p class="small">A multi-label model scores every goal and concern. Rule-based concerns act as labels to learn from; a language model turns conversations and RM notes into signals. Each inference starts from how common it is among similar customers, and signals move it up.</p>
+    <div class="panel"><h4 id="mv-matters-title"></h4><div class="bars" id="mv-matters"></div></div>
+  </details>
+  <details class="fold"><summary><span class="vnum">4</span>Data-science view · how we know the model is good</summary>
+    <div class="io mcard"><div><span class="k">Model we may use</span><span class="v">Multi-label gradient-boosted trees, with a language model turning conversations and RM notes into features</span></div><div><span class="k">Learns from</span><span class="v">Goals customers state in fact-finds and RM reviews; rule-based concerns as extra, noisier labels</span></div><div><span class="k">Labels needed</span><span class="v">Yes: stated goals, which the bank already collects</span></div></div>
+    
+    <div class="g g-64">
+      <div class="panel"><h4>Accuracy against goals customers stated, held out from training</h4><div class="scroll-x"><table class="ds-table"><thead><tr><th>Goal</th><th class="num">Precision</th><th class="num">Recall</th></tr></thead><tbody>
+        <tr><td>Wealth accumulation</td><td class="num">82%</td><td class="num">76%</td></tr><tr><td>Regular income</td><td class="num">79%</td><td class="num">71%</td></tr><tr><td>Capital preservation</td><td class="num">74%</td><td class="num">69%</td></tr><tr><td>Retirement</td><td class="num">81%</td><td class="num">73%</td></tr><tr><td>Education and milestones</td><td class="num">77%</td><td class="num">64%</td></tr><tr><td>Life and mortgage protection</td><td class="num">85%</td><td class="num">70%</td></tr><tr><td>Legacy</td><td class="num">72%</td><td class="num">58%</td></tr></tbody></table></div></div>
+      <div class="kpis k1"><div><span class="l">Calibration error</span><span class="v">4 pts</span><span class="s">A stated 80% confidence is right about 80% of the time; target under 5 pts</span></div><div><span class="l">Agreement with RM review</span><span class="v">81%</span><span class="s">Sampled customers where the RM confirms the top goal</span></div><div><span class="l">Coverage</span><span class="v">92%</span><span class="s">Customers with at least one goal at Medium or above</span></div></div>
+    </div>
+    <p class="small muted" style="margin-top:var(--ds-space-03)">Figures illustrative.</p>
+  </details>
+  <div class="pager"><button class="ds-btn ds-btn--white" data-go="who">Back</button><button class="ds-btn ds-btn--red" data-go="interest">Next: step 3</button></div>
+</section>
+
+<!-- ================= Step 3 ================= -->
+<section class="page" id="pg-interest" hidden>
+  <div class="page-head"><p class="eyebrow">Step 3 · What may interest you</p><h2><span class="topic">What may interest you:</span> L1 and L2 products scored for the customer’s concerns</h2></div>
+  <div class="io"><div><span class="k">Input</span><span class="v">Concern priorities from step 2; <span id="popN">3,000</span> synthetic customers’ take-up and outcomes</span></div><div><span class="k">Method</span><span class="v">Rule-based and AI-based, in parallel</span></div><div><span class="k">Output</span><span class="v">Ranked L2 products, each with its L1 asset class</span></div></div>
+  <details class="fold" open><summary><span class="vnum">1</span>How it works</summary>
+  <div class="lanes2">
+    <div class="lane r"><span class="tag tag--rule">Rule-based</span><p>Expert model: concern-to-product links set by product experts; the ranking on day one</p></div>
+    <div class="lane m"><span class="tag tag--ml">AI-based</span><p>Collaborative filtering: which L2 products resolved the same concerns for people like you, and for the same combination of concerns</p></div>
+    <span class="lanearr" aria-hidden="true"></span>
+    <div class="lane out"><span class="k">Output</span><p>Ranked L2 products, with the reason for each</p></div>
+  </div>
+  </details>
+  <details class="fold" open><summary><span class="vnum">2</span>Customer example · business view</summary>
+  <div class="excust"><div class="exh"><div class="custpick"></div></div>
+    <p class="read"><b>How to read:</b> bar length is the AI-based score, split into its three signals. “Expert model” marks products the rule-based expert model links to the customer’s concerns. The right-hand column shows how business rules treat it in step 4.</p>
+    <label class="switch"><input type="checkbox" class="outChk" checked> Weight by outcome (concern resolved and product held 90 days)</label>
+    <div class="panel block">
+      <div class="legend" style="margin-top:0"><span><span class="sw seg1"></span>Concern affinity</span><span><span class="sw seg2"></span>People like you</span><span><span class="sw seg3"></span>Concern combination</span></div>
+      <div class="bars" id="recBars"></div>
+    </div>
+  </div>
+  </details>
+  <details class="fold"><summary><span class="vnum">3</span>Model view · how the AI-based model gets there</summary>
+    <div class="g g2">
+      <div class="panel"><h4>People like you, by concern profile</h4><div class="scroll-x"><table class="ds-table" id="nnTable"></table></div><p class="small muted" style="margin:var(--ds-space-03) 0 0">✓ concern resolved and held 90 days; ✗ not</p></div>
+      <div class="panel"><h4>Concern combination</h4><p class="small" id="comboNote"></p><h4 style="margin-top:var(--ds-space-05)">The three signals</h4><ul class="small" style="padding-left:20px;margin:0"><li><b>Concern affinity:</b> extra take-up of an L2 product among all customers with the same concerns</li><li><b>People like you:</b> what the 25 most similar customers took up and kept</li><li><b>Concern combination:</b> extra take-up when the customer’s top two concerns occur together</li></ul></div>
+    </div>
+    <details>
+      <summary>What the model learned across all customers</summary>
+      <div class="panel" style="margin-top:var(--ds-space-04)">
+        <p class="small muted">Extra take-up of each L2 product among customers with each concern, in percentage points above all customers. Columns underlined in red are this customer’s strongest concerns.</p>
+        <div class="legend"><span><span class="sw" style="background:var(--ds-gray-x-light)"></span>Under +2</span><span><span class="sw" style="background:var(--ds-red-100)"></span>+2 to +5</span><span><span class="sw" style="background:var(--ds-red-200)"></span>+5 to +10</span><span><span class="sw" style="background:var(--ds-red-300)"></span>+10 to +20</span><span><span class="sw" style="background:var(--ds-red-400)"></span>Over +20</span></div>
+        <div class="scroll-x"><table class="hm" id="heat"></table></div>
+      </div>
+    </details>
+  </details>
+  <details class="fold"><summary><span class="vnum">4</span>Data-science view · how we know the model is good</summary>
+    <div class="io mcard"><div><span class="k">Model we may use</span><span class="v">Collaborative filtering on concern profiles, weighted by outcome; later a factorization or hybrid model that also handles new products</span></div><div><span class="k">Learns from</span><span class="v">Take-up history and whether the concern was resolved</span></div><div><span class="k">Labels needed</span><span class="v">None beyond outcomes the bank already records</span></div></div>
+    
+    <p class="small">Computed live: the model learns from 2,400 synthetic customers and is scored on 600 it has never seen. A hit means one of the top three L2 products was taken up and resolved the concern. The expert model links each concern to its main products only.</p>
+    <div class="g g-46"><div class="panel"><h4>Hit rate in the top three, held-out customers</h4><div class="bars" id="ds-interest-bars"></div></div><div class="panel"><h4>Detail</h4><div class="scroll-x"><table class="ds-table" id="ds-interest-table"></table></div><p class="small muted" style="margin:var(--ds-space-03) 0 0">Live, the same comparison runs as an A/B test: product hits with WoW vs a control group.</p></div></div>
+  </details>
+  <div class="pager"><button class="ds-btn ds-btn--white" data-go="matters">Back</button><button class="ds-btn ds-btn--red" data-go="product">Next: step 4</button></div>
+</section>
+
+<!-- ================= Step 4 ================= -->
+<section class="page" id="pg-product" hidden>
+  <div class="page-head"><p class="eyebrow">Step 4 · Which product fits</p><h2><span class="topic">Which product fits:</span> business rules walk down the hierarchy from L1 asset class to L2 product to L3 product</h2></div>
+  <div class="io"><div><span class="k">Input</span><span class="v">Ranked L2 products from step 3</span></div><div><span class="k">Method</span><span class="v">Rule-based and AI-based, in parallel</span></div><div><span class="k">Output</span><span class="v">Up to three L3 products, each with its reason</span></div></div>
+  <details class="fold" open><summary><span class="vnum">1</span>How it works</summary>
+  <div class="lanes2">
+    <div class="lane r"><span class="tag tag--rule">Rule-based</span><p>Suitability, CKA, house view, concentration, diversity and ticket size decide what can be shown</p></div>
+    <div class="lane m"><span class="tag tag--ml">AI-based</span><p>Learns which product type each customer prefers (e.g., funds vs notes) to order the L3 options</p></div>
+    <span class="lanearr" aria-hidden="true"></span>
+    <div class="lane out"><span class="k">Output</span><p>Up to three L3 products, with the path and the reason</p></div>
+  </div>
+  </details>
+  <details class="fold" open><summary><span class="vnum">2</span>Customer example · business view</summary>
+  <div class="excust"><div class="exh"><div class="custpick"></div></div>
+    <div class="colhead">Selected paths</div>
+    <div id="paths"></div>
+    <div class="colhead block">Not shown, and why</div>
+    <div class="scroll-x"><table class="ds-table" id="notShown"></table></div>
+    <details><summary>Full product hierarchy</summary><div class="ph" id="phGrid" style="margin-top:var(--ds-space-04)"></div></details>
+  </div>
+  </details>
+  <details class="fold"><summary><span class="vnum">3</span>Model view · how the AI-based model gets there</summary>
+    <p class="small">Rules decide what can be shown, and the AI-based model only orders what passes. A preference model learns from past holdings which product types the customer favors.</p>
+    <div class="g g2"><div class="panel"><h4>Product-type preference for this customer</h4><div class="bars" id="mv-product-bars"></div></div><div class="panel"><h4>Rule outcomes for the top-ranked L2 products</h4><div class="scroll-x"><table class="ds-table" id="mv-product-rules"></table></div></div></div>
+  </details>
+  <details class="fold"><summary><span class="vnum">4</span>Data-science view · how we know it is right</summary>
+    <div class="io mcard"><div><span class="k">Model we may use</span><span class="v">Rules for every pass or block; a multinomial gradient-boosted model for product-type preference</span></div><div><span class="k">Learns from</span><span class="v">Past holdings by product type</span></div><div><span class="k">Labels needed</span><span class="v">None: product types held act as labels</span></div></div>
+    
+    <div class="kpis k4"><div><span class="l">Suitability breaches</span><span class="v">0</span><span class="s">Target zero: every rule replayed on every decision</span></div><div><span class="l">Decisions replayed identically</span><span class="v">100%</span><span class="s">Same inputs, same answer: rules are deterministic</span></div><div><span class="l">Preference model, top-1 accuracy</span><span class="v">64%</span><span class="s">Against 35% for the most popular product type</span></div><div><span class="l">Routed to the RM</span><span class="v">18%</span><span class="s">Of shown L2 products; watched so complex products don’t crowd out simple ones</span></div></div>
+    <p class="small muted" style="margin-top:var(--ds-space-03)">Figures illustrative.</p>
+  </details>
+  <div class="pager"><button class="ds-btn ds-btn--white" data-go="interest">Back</button><button class="ds-btn ds-btn--red" data-go="when">Next: step 5</button></div>
+</section>
+
+<!-- ================= Step 5 ================= -->
+<section class="page" id="pg-when" hidden>
+  <div class="page-head"><p class="eyebrow">Step 5 · When to engage</p><h2><span class="topic">When to engage:</span> monitor and review is always on, and the stage model spots moves into Plan, Understand, Optimize or Transact</h2></div>
+  <div class="io"><div><span class="k">Input</span><span class="v">Triggers (life and calendar, market moving, money moving, portfolio health, execution) and app events</span></div><div><span class="k">Method</span><span class="v">Rule-based and AI-based, in parallel</span></div><div><span class="k">Output</span><span class="v">The customer’s current stage, updated with every event</span></div></div>
+  <details class="fold" open><summary><span class="vnum">1</span>How it works</summary>
+  <div class="lanes2">
+    <div class="lane r"><span class="tag tag--rule">Rule-based</span><p>Unambiguous events set the stage directly: an order awaiting approval means Transact</p></div>
+    <div class="lane m"><span class="tag tag--ml">AI-based</span><p>A stage model, fitted on unlabelled event streams, reads the whole stream and gives the probability of each stage</p></div>
+    <span class="lanearr" aria-hidden="true"></span>
+    <div class="lane out"><span class="k">Output</span><p>The current stage, which gates the action in step 6</p></div>
+  </div>
+  </details>
+  <details class="fold" open><summary><span class="vnum">2</span>Customer example · business view</summary>
+  <div class="excust"><div class="exh"><div class="custpick"></div></div>
+    <p class="read"><b>How to read:</b> press “Next event” to feed the customer’s events to the stage model one by one. The red circle is the most likely stage. The outer loop follows the journey: goals frame what matters, insight leads to ideas, ideas go across the line, and outcomes feed back into the plan.</p>
+    <div class="g g-46">
+      <div class="panel"><div class="hub" id="hub" role="img" aria-label="Stage model: monitor and review at the center, linked to Plan, Understand, Optimize and Transact"></div></div>
+      <div>
+        <div class="btnrow"><button class="ds-btn ds-btn--red" id="stepBtn">Next event</button><button class="ds-btn ds-btn--white" id="playBtn">Play all</button><button class="ds-btn ds-btn--white" id="resetBtn">Reset</button></div>
+        <div class="g g2">
+          <div class="panel"><h4>Event stream</h4><ol class="events" id="evList"></ol></div>
+          <div class="panel"><h4>Stage probability</h4><div class="bars" id="postBars"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </details>
+  <details class="fold"><summary><span class="vnum">3</span>Model view · how the AI-based model gets there</summary>
+    <p class="small">A hidden Markov model, fitted on unlabelled event streams, combines two things at every event: how likely each stage is to follow the previous one (transitions), and how typical the new event is for each stage (evidence). No tagged sessions are needed.</p>
+    <div class="g g2"><div class="panel"><h4>Transitions: from stage (row) to stage (column)</h4><div class="scroll-x"><table class="hm" id="mv-when-tr"></table></div></div><div class="panel"><h4 id="mv-when-evt-title">Evidence from the latest event</h4><div class="bars" id="mv-when-evt"></div></div></div>
+  </details>
+  <details class="fold"><summary><span class="vnum">4</span>Data-science view · how we know the model is good</summary>
+    <div class="io mcard"><div><span class="k">Model we may use</span><span class="v">Hidden Markov model, fitted with Baum–Welch; a sequence model once logs are large</span></div><div><span class="k">Learns from</span><span class="v">Unlabelled event streams from the app and avatar</span></div><div><span class="k">Labels needed</span><span class="v">None: stages are hidden states, named by their most typical events and anchored by rule-based events</span></div></div>
+    
+    <p class="small">No tagged sessions needed. Computed live on 2,000 simulated sessions, using only what would be observable in production: do detected stages anticipate what customers do next, and do they hold steady?</p>
+    <div class="kpis k3" id="ds-when-kpis"></div>
+    <details class="sub"><summary>Simulation sanity check: true stages known only because we generated them</summary>
+      <div class="panel" style="margin-top:var(--ds-space-03)"><h4>True stage (row) vs detected stage (column), % of row</h4><div class="scroll-x"><table class="hm" id="ds-when-cm"></table></div><p class="small muted" style="margin:var(--ds-space-03) 0 0">Not available in production; there, the checks above stand in for it.</p></div>
+    </details>
+  </details>
+  <div class="pager"><button class="ds-btn ds-btn--white" data-go="product">Back</button><button class="ds-btn ds-btn--red" data-go="action">Next: step 6</button></div>
+</section>
+
+<!-- ================= Step 6 ================= -->
+<section class="page" id="pg-action" hidden>
+  <div class="page-head"><p class="eyebrow">Step 6 · Next best action</p><h2><span class="topic">Next best action:</span> the stage decides what WoW does with the matched products, and how it says it</h2></div>
+  <div class="io"><div><span class="k">Input</span><span class="v">L3 products (step 4) and the current stage (step 5)</span></div><div><span class="k">Method</span><span class="v">Rule-based and AI-based, in parallel</span></div><div><span class="k">Output</span><span class="v">What Wendy or Wayne says, and what happens next</span></div></div>
+  <details class="fold" open><summary><span class="vnum">1</span>How it works</summary>
+  <div class="lanes2">
+    <div class="lane r"><span class="tag tag--rule">Rule-based</span><p>Stage gate: what each stage allows WoW to show, plus quiet hours, consent and push limits</p></div>
+    <div class="lane m"><span class="tag tag--ml">AI-based</span><p>Writes the reply in the customer’s tone and language, grounded in house views; never picks the product</p></div>
+    <span class="lanearr" aria-hidden="true"></span>
+    <div class="lane out"><span class="k">Output</span><p>The message, the products shown and the hand-off to the RM where needed</p></div>
+  </div>
+  </details>
+  <details class="fold" open><summary><span class="vnum">2</span>Customer example · business view</summary>
+  <div class="excust"><div class="exh"><div class="custpick"></div></div>
+    <p class="read"><b>How to read:</b> the stage starts as the one the model detected in step 5. Pick another stage to see how the same matched products would be handled.</p>
+    <div class="btnrow" id="stagePills" role="group" aria-label="Stage to preview"></div>
+    <div class="g g-64"><div class="nba" id="nbaBox" aria-live="polite"></div><div class="panel"><h4>Stage gate: WoW’s role at each stage</h4><table class="ds-table" id="gateTable"></table></div></div>
+  </div>
+  </details>
+  <details class="fold"><summary><span class="vnum">3</span>Model view · how the AI-based model gets there</summary>
+    <p class="small">The language model only receives what the earlier steps decided. It phrases; it does not choose. A rule-based check runs on every draft before it is sent.</p>
+    <div class="g g2"><div class="panel"><h4>What the model is given</h4><pre class="code" id="mv-action-ctx"></pre></div><div class="panel"><h4>Checks on the draft before sending</h4><div id="mv-action-checks"></div></div></div>
+  </details>
+  <details class="fold"><summary><span class="vnum">4</span>Data-science view · how we know it is good</summary>
+    <div class="io mcard"><div><span class="k">Model we may use</span><span class="v">Language model with retrieval of house views for wording; an uplift model to decide whether to push</span></div><div><span class="k">Learns from</span><span class="v">House views; randomized pushes with a holdout</span></div><div><span class="k">Labels needed</span><span class="v">Review samples for compliance; push outcomes for uplift</span></div></div>
+    
+    <div class="kpis k3"><div><span class="l">Trigger-to-message delay</span><span class="v">4 min</span><span class="s">Median from a market or money-moving event to the customer’s push; target under 15 min at p95</span></div><div><span class="l">Reply delay in conversation</span><span class="v">1.8 s</span><span class="s">Median time to first words; target under 3 s at p95</span></div><div><span class="l">Grounded in house views</span><span class="v">99.2%</span><span class="s">Sampled messages citing only house views; target above 99%</span></div><div><span class="l">Compliance review pass</span><span class="v">98%</span><span class="s">Sampled messages passing review; target above 97%</span></div><div><span class="l">Push uplift vs control</span><span class="v">+2.1 pts</span><span class="s">Product hits from randomized pushes against a holdout</span></div><div><span class="l">Push opt-out</span><span class="v">1.2%</span><span class="s">Of customers per month; target under 2%</span></div></div>
+    <p class="small muted" style="margin-top:var(--ds-space-03)">Figures illustrative.</p>
+  </details>
+  <div class="pager"><button class="ds-btn ds-btn--white" data-go="when">Back</button><button class="ds-btn ds-btn--red" data-go="build">Next: building blocks and data</button></div>
+</section>
+
+<!-- ================= Building blocks and data ================= -->
+<section class="page" id="pg-build" hidden>
+  <div class="page-head"><p class="eyebrow">Build</p><h2><span class="topic">Building blocks and data:</span> rule-based logic is available immediately; AI-based models need historical data to train, and each block sets the data it needs</h2></div>
+  <div class="scroll-x"><table class="ds-table" id="buildTable"></table></div>
+  <p class="small muted block">An uplift model is also used to decide whether a proactive push is worth sending.</p>
+  <div class="pager"><button class="ds-btn ds-btn--white" data-go="action">Back</button><button class="ds-btn ds-btn--red" data-go="world">Next: world</button></div>
+</section>
+
+<!-- ================= World and model performance (filled from the run-data block) ================= -->
+<section class="page" id="pg-world" hidden></section>
+<section class="page" id="pg-perf" hidden></section>
+
+</main>
+<footer><div class="wrap"><p class="small muted">v1.5 · Illustrative demo. All customers, products and outcomes are synthetic; product names are generic placeholders, not the bank’s shelf. The collaborative filtering model and the step 3 and step 5 evaluations are computed in the browser on synthetic data with planted relationships; other figures are illustrative targets.</p></div></footer>
+
+<!-- Synthetic world run results. Replace the JSON inside this block with the repo export (demo/load_run.py); nothing else in the page needs to change. -->
+<script type="application/json" id="run-data">{"meta": {"run_id": "sample", "seed": 20261203, "generated_at": "2026-12-03", "illustrative": true, "note": "Sample numbers until the synthetic world run is loaded.", "counts": {"customers": 20000, "l1": 9, "l2": 19, "l3": 24, "app_events": 1840000, "decisions": 312000}}, "taxonomy": {"goals": [{"id": "wealth_accumulation", "name": "Wealth accumulation", "category": "Investment"}, {"id": "regular_income", "name": "Regular income", "category": "Investment"}, {"id": "capital_preservation", "name": "Capital preservation", "category": "Investment"}, {"id": "retirement", "name": "Retirement", "category": "Investment"}, {"id": "education_milestones", "name": "Education and milestones", "category": "Investment"}, {"id": "life_protection", "name": "Life and mortgage protection", "category": "Protection"}, {"id": "legacy", "name": "Legacy", "category": "Legacy"}], "concerns": [{"id": "idle_cash", "name": "Too much idle cash", "goal": "wealth_accumulation"}, {"id": "concentration", "name": "Too concentrated", "goal": "capital_preservation"}, {"id": "risk_above_profile", "name": "More risk than intended", "goal": "capital_preservation"}, {"id": "income_shortfall", "name": "Not enough income", "goal": "regular_income"}, {"id": "maturity_coming", "name": "Large maturity coming up", "goal": "regular_income"}, {"id": "retirement_short", "name": "Retirement may be underfunded", "goal": "retirement"}, {"id": "protection_short", "name": "Family under-protected", "goal": "life_protection"}, {"id": "currency_mismatch", "name": "Future costs in another currency", "goal": "education_milestones"}, {"id": "legacy_unplanned", "name": "No plan to pass on wealth", "goal": "legacy"}, {"id": "spread_across_banks", "name": "Wealth spread across banks", "goal": "wealth_accumulation"}], "stages": [{"id": "monitor_review", "name": "Monitor and review"}, {"id": "plan", "name": "Plan"}, {"id": "understand", "name": "Understand"}, {"id": "optimize", "name": "Optimize"}, {"id": "transact", "name": "Transact"}], "segments": [{"id": "accumulator", "name": "Self-directed accumulator"}, {"id": "delegator", "name": "Income-seeking delegator"}, {"id": "planner", "name": "Planner who checks before acting"}, {"id": "preserver", "name": "Legacy-focused preserver"}, {"id": "trader", "name": "Active self-directed trader"}], "l1": [{"id": "deposits", "name": "Deposits"}, {"id": "fx", "name": "FX"}, {"id": "metals", "name": "Metals"}, {"id": "bonds", "name": "Bonds"}, {"id": "equities", "name": "Equities"}, {"id": "multi_asset", "name": "Multi-asset"}, {"id": "structured", "name": "Structured"}, {"id": "insurance", "name": "Insurance"}, {"id": "services", "name": "Planning services"}], "l2": [{"id": "fd_ladder", "name": "Fixed deposit ladder", "l1": "deposits"}, {"id": "mca", "name": "Multi-currency account", "l1": "fx"}, {"id": "dci", "name": "Dual-currency investment", "l1": "fx"}, {"id": "gold_account", "name": "Gold savings account", "l1": "metals"}, {"id": "gold_etf", "name": "Gold ETF", "l1": "metals"}, {"id": "sd_bond_fund", "name": "Short-duration bond fund", "l1": "bonds"}, {"id": "bond_ladder", "name": "Bond ladder", "l1": "bonds"}, {"id": "single_bonds", "name": "Single bonds", "l1": "bonds"}, {"id": "global_eq_fund", "name": "Global quality equity fund", "l1": "equities"}, {"id": "asia_income_eq", "name": "Asia income equity fund", "l1": "equities"}, {"id": "income_multi", "name": "Income multi-asset fund", "l1": "multi_asset"}, {"id": "balanced_fund", "name": "Balanced fund", "l1": "multi_asset"}, {"id": "cp_note", "name": "Capital-protected note", "l1": "structured"}, {"id": "autocall_note", "name": "Autocallable note", "l1": "structured"}, {"id": "term_life", "name": "Term life cover", "l1": "insurance"}, {"id": "retirement_plan", "name": "Retirement income plan", "l1": "insurance"}, {"id": "whole_life_legacy", "name": "Whole life with legacy rider", "l1": "insurance"}, {"id": "estate_referral", "name": "Estate planning referral", "l1": "services"}, {"id": "consolidation", "name": "Account consolidation", "l1": "services"}], "l3": [{"id": "fd_sgd_3612", "name": "SGD 3-6-12 month ladder", "l2": "fd_ladder"}, {"id": "mca_gbp", "name": "GBP account", "l2": "mca"}, {"id": "sdb_sgd", "name": "SGD short-duration bond fund", "l2": "sd_bond_fund"}, {"id": "bl_sgd_govt", "name": "SGD government bond ladder, 2–5 years", "l2": "bond_ladder"}, {"id": "geq_quality", "name": "Global quality equity fund", "l2": "global_eq_fund"}, {"id": "glb_income", "name": "Global income fund", "l2": "income_multi"}, {"id": "glb_balanced", "name": "Global balanced fund", "l2": "balanced_fund"}, {"id": "tl_20y", "name": "Term life, 20 years", "l2": "term_life"}, {"id": "rip_65", "name": "Retirement income plan, payouts from 65", "l2": "retirement_plan"}, {"id": "cpn_2y_glb", "name": "2-year capital-protected note on global equities", "l2": "cp_note"}], "events": [{"id": "open_overview", "name": "Opened portfolio overview"}, {"id": "open_alert", "name": "Opened a market or maturity alert"}, {"id": "ask_why_moved", "name": "Asked why a holding moved"}, {"id": "view_exposure", "name": "Viewed exposure breakdown"}, {"id": "read_house_view", "name": "Read house view or research"}, {"id": "ask_cash", "name": "Asked what to do with cash"}, {"id": "compare_products", "name": "Compared products"}, {"id": "use_goal_planner", "name": "Used the goal planner"}, {"id": "ask_education_ret", "name": "Asked about education or retirement funding"}, {"id": "open_order_ticket", "name": "Opened an order ticket"}, {"id": "request_rm", "name": "Requested an RM call"}, {"id": "submit_order", "name": "Submitted an order or e-signed"}, {"id": "idle_7d", "name": "No activity for 7 days"}]}, "world": {"segment_share": {"accumulator": 0.25, "delegator": 0.2, "planner": 0.2, "preserver": 0.15, "trader": 0.2}, "concern_prevalence": {"idle_cash": 0.38, "concentration": 0.31, "risk_above_profile": 0.19, "income_shortfall": 0.27, "maturity_coming": 0.18, "retirement_short": 0.33, "protection_short": 0.36, "currency_mismatch": 0.14, "legacy_unplanned": 0.12, "spread_across_banks": 0.21}, "l2_takeup": {"term_life": {"raw": 0.12, "resolved": 0.09}, "sd_bond_fund": {"raw": 0.15, "resolved": 0.1}, "bond_ladder": {"raw": 0.09, "resolved": 0.07}, "income_multi": {"raw": 0.11, "resolved": 0.07}, "mca": {"raw": 0.06, "resolved": 0.05}, "dci": {"raw": 0.1, "resolved": 0.02}, "autocall_note": {"raw": 0.08, "resolved": 0.01}, "balanced_fund": {"raw": 0.09, "resolved": 0.06}, "retirement_plan": {"raw": 0.07, "resolved": 0.06}, "consolidation": {"raw": 0.04, "resolved": 0.04}}, "stage_occupancy": {"monitor_review": 0.62, "plan": 0.09, "understand": 0.13, "optimize": 0.11, "transact": 0.05}}, "customers": [], "evaluation": {"who": {"model": "Gaussian mixture, k = 5, on 90 days of behavior", "silhouette": 0.41, "stability": 0.88, "smallest_share": 0.09, "separation": 2.4, "ari_vs_truth": 0.71}, "matters": {"model": "Multi-label gradient boosting on stated goals; keyword text features", "per_goal": [{"goal": "wealth_accumulation", "precision": 0.82, "recall": 0.76}, {"goal": "regular_income", "precision": 0.79, "recall": 0.71}, {"goal": "capital_preservation", "precision": 0.74, "recall": 0.69}, {"goal": "retirement", "precision": 0.81, "recall": 0.73}, {"goal": "education_milestones", "precision": 0.77, "recall": 0.64}, {"goal": "life_protection", "precision": 0.85, "recall": 0.7}, {"goal": "legacy", "precision": 0.72, "recall": 0.58}], "calibration_error": 0.04, "coverage": 0.92}, "interest": {"model": "Neighbourhood collaborative filtering on concern profiles, outcome-weighted", "methods": [{"name": "Most popular products", "hit_at_3": 0.39, "precision_at_3": 0.16, "pushed_share": 0.0}, {"name": "Expert model (rule-based)", "hit_at_3": 0.55, "precision_at_3": 0.23, "pushed_share": 0.0}, {"name": "Filtering on raw sales", "hit_at_3": 0.56, "precision_at_3": 0.24, "pushed_share": 0.14}, {"name": "Filtering weighted by outcome", "hit_at_3": 0.58, "precision_at_3": 0.25, "pushed_share": 0.03}], "lift": {"concerns": ["idle_cash", "concentration", "risk_above_profile", "income_shortfall", "maturity_coming", "retirement_short", "protection_short", "currency_mismatch", "legacy_unplanned", "spread_across_banks"], "l2": ["fd_ladder", "mca", "dci", "gold_account", "gold_etf", "sd_bond_fund", "bond_ladder", "single_bonds", "global_eq_fund", "asia_income_eq", "income_multi", "balanced_fund", "cp_note", "autocall_note", "term_life", "retirement_plan", "whole_life_legacy", "estate_referral", "consolidation"], "values": [[12, -0.0, -1.0, 0.3, 16, -2.6, -2.9, 1.6, -1.6, -1.7], [2.5, -0.4, 1.6, -0.4, 0.5, -2.2, 0.5, 21, -0.1, 1.1], [9, -2.6, 1.2, 0.3, -1.3, -2.8, 1.8, 8, 1.0, 1.8], [0.9, 2.1, -0.8, 1.4, -0.6, 2.1, 1.8, -2.5, -2.3, -1.8], [2.3, -0.6, 0.4, -1.3, -0.2, -0.9, -1.1, 0.2, 0.2, 2.0], [16, 2.1, 13, 2.5, 0.7, -2.1, 1.7, 2.3, 2.0, 0.1], [0.9, -1.8, 1.6, 14, 19, -2.7, 1.7, 2.4, -2.5, 1.4], [-0.7, -2.2, -1.4, 1.2, 1.8, -2.8, 0.4, -2.8, 1.0, -1.2], [1.8, 2.4, -0.2, 2.5, -1.3, -2.6, 0.3, -2.8, -1.9, -0.8], [0.4, -2.1, -2.8, 12, -1.3, 2.3, 1.9, -0.9, -0.5, -0.1], [13, 0.3, 0.1, 18, 2.2, -0.2, -0.6, 1.0, -1.7, -1.3], [2.4, 15, 11, -2.9, -0.7, 0.2, -2.9, 0.4, 0.5, -2.7], [0.5, 10, 0.7, -1.1, 0.9, 1.1, -2.9, -2.7, 0.7, 2.3], [-1.6, 8, 0.3, -1.2, -1.0, -1.3, -1.0, 0.3, -1.3, -0.9], [1.2, -2.9, 0.1, 1.0, -1.3, -1.8, 24, -1.7, -2.0, -0.6], [0.8, -2.4, -1.2, -1.2, 1.6, 20, 1.7, -2.1, -1.1, 0.6], [1.9, -0.5, -1.8, -2.3, -0.1, -2.0, 1.4, 1.6, 19, -1.5], [1.4, 0.5, 1.4, -1.1, -2.3, -1.4, 1.4, -1.5, 18, -0.7], [-0.7, -0.7, 2.1, -2.1, -3.0, 2.2, 1.8, 2.4, -0.6, 22]]}}, "product": {"model": "Rules for pass or block; multiclass gradient boosting for type preference", "breaches": 0, "replay_identical": 1.0, "pref_top1": 0.64, "pref_top1_popular": 0.35, "routed_share": 0.18}, "when": {"model": "Hidden Markov model, 5 states, Baum–Welch on unlabelled events", "stage_before_order": 0.34, "next_action_lift": 1.9, "switches_per_session": 3.2, "loglik_gain": 0.21, "transitions": [[0.79, 0.05, 0.08, 0.05, 0.03], [0.26, 0.55, 0.11, 0.06, 0.02], [0.31, 0.04, 0.49, 0.15, 0.01], [0.21, 0.05, 0.08, 0.48, 0.18], [0.49, 0.11, 0.03, 0.06, 0.31]], "sim_confusion": [[0.92, 0.02, 0.03, 0.02, 0.01], [0.26, 0.56, 0.05, 0.11, 0.02], [0.44, 0.06, 0.38, 0.11, 0.01], [0.27, 0.08, 0.1, 0.47, 0.08], [0.15, 0.04, 0.02, 0.13, 0.66]]}, "action": {"model": "Templates (language model optional) with rule checks; T-learner uplift for pushes", "trigger_to_message_median_min": 4, "trigger_to_message_p95_min": 14, "reply_median_s": 1.8, "reply_p95_s": 2.9, "grounded": 0.992, "compliance": 0.98, "push_uplift_pts": 2.1, "opt_out_monthly": 0.012}, "targets": {"who.silhouette": "> 0.35", "who.stability": "> 0.85", "who.smallest_share": "> 0.05", "matters.calibration_error": "< 0.05", "matters.coverage": "> 0.90", "interest.pushed_share": "< 0.05 for the chosen method", "product.breaches": "0", "product.replay_identical": "1.0", "action.trigger_to_message_p95_min": "< 15", "action.reply_p95_s": "< 3", "action.grounded": "> 0.99", "action.compliance": "> 0.97", "action.opt_out_monthly": "< 0.02"}, "planted_vs_recovered": [{"effect": "E1 Concern-to-product fit", "planted": "True fit matrix; expert model knows main links only", "recovered": "Filtering beats expert model on hit rate (58% vs 55%)", "status": "recovered"}, {"effect": "E2 Concern combinations", "planted": "Maturity + income → bond ladder (+30 pts)", "recovered": "Combination signal lifts bond ladder for 412 customers", "status": "recovered"}, {"effect": "E3 Sales push bias", "planted": "DCI and autocallables sold without resolving concerns", "recovered": "Pushed share in top 3 falls from 14% to 3% with outcome weighting", "status": "recovered"}, {"effect": "E4 Type preference", "planted": "Yield-seekers prefer notes and deposits", "recovered": "Preference top-1 accuracy 64% vs 35% most popular", "status": "recovered"}, {"effect": "E5 Unstated goals", "planted": "Goals visible only in behavior", "recovered": "Recall on protection 70%; education 64%", "status": "partial"}, {"effect": "E6 Stage dynamics", "planted": "Hub plus outer cycle", "recovered": "Fitted transitions within 6 pts of truth on the diagonal", "status": "recovered"}, {"effect": "E7 Maturity timing", "planted": "+20 pts at 25–35 days ahead", "recovered": "Uplift model estimates +17 pts", "status": "recovered"}, {"effect": "E8 Anxiety backfire", "planted": "+10 pts early redemption", "recovered": "Cooling-off rule cuts early redemptions by 7 pts", "status": "partial"}, {"effect": "E9 RM channel", "planted": "Delegators act via RM in 2–14 days", "recovered": "Tracking IDs attribute 41% of their hits", "status": "recovered"}, {"effect": "E10 Fatigue", "planted": "+1 pt opt-out per extra push", "recovered": "Opt-out 1.2% with limits vs 2.6% without", "status": "recovered"}, {"effect": "E11 Held-away wealth", "planted": "Consolidation uplift with consent", "recovered": "Not yet modelled", "status": "missed"}]}}</script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function randn(r) { var u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function fmt(v, d) { return v.toFixed(d || 0); }
+  var ICON_OK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3" style="fill:none;stroke:var(--ds-success);stroke-width:2.5"/></svg>';
+
+  /* ================= Taxonomy ================= */
+  var L1 = ["Wealth accumulation", "Regular income", "Capital preservation", "Life and mortgage protection", "Retirement", "Education and milestones", "Legacy"];
+  var GAPS = [
+    { k: "Too much idle cash", s: "Idle cash", goal: "Wealth accumulation" },
+    { k: "Too concentrated", s: "Concen­tration", goal: "Capital preservation" },
+    { k: "More risk than intended", s: "Risk above profile", goal: "Capital preservation" },
+    { k: "Not enough income", s: "Income shortfall", goal: "Regular income" },
+    { k: "Large maturity coming up", s: "Maturity coming up", goal: "Regular income" },
+    { k: "Retirement may be underfunded", s: "Retire­ment shortfall", goal: "Retirement" },
+    { k: "Family under-protected", s: "Protec­tion shortfall", goal: "Life and mortgage protection" },
+    { k: "Future costs in another currency", s: "Currency mismatch", goal: "Education and milestones" },
+    { k: "No plan to pass on wealth", s: "Legacy not planned", goal: "Legacy" },
+    { k: "Wealth spread across banks", s: "Spread across banks", goal: "Wealth accumulation" }
+  ];
+
+  /* ================= Product hierarchy ================= */
+  var FAM = [
+    { id: 0, ac: "Deposits", n: "Fixed deposit ladder", risk: 1, cx: false, hv: "N", skus: [["SGD 3-6-12 month ladder", 1, 20000], ["USD 6-12 month ladder", 0, 20000]] },
+    { id: 1, ac: "FX", n: "Multi-currency account", risk: 2, cx: false, hv: "N", skus: [["GBP account", 1, 0], ["AUD account", 0, 0], ["USD account", 0, 0]] },
+    { id: 2, ac: "FX", n: "Dual-currency investment", risk: 3, cx: true, hv: "N", skus: [["USD/SGD 1-month DCI", 1, 50000], ["AUD/USD 2-week DCI", 0, 50000]] },
+    { id: 3, ac: "Metals", n: "Gold savings account", risk: 3, cx: false, hv: "OW", skus: [["Gold savings account", 1, 1000], ["Silver savings account", 0, 1000]] },
+    { id: 4, ac: "Metals", n: "Gold ETF", risk: 3, cx: false, hv: "OW", skus: [["Global gold ETF", 1, 1000]] },
+    { id: 5, ac: "Bonds", n: "Short-duration bond fund", risk: 2, cx: false, hv: "OW", skus: [["SGD short-duration bond fund", 1, 1000], ["USD short-duration IG fund", 0, 1000]] },
+    { id: 6, ac: "Bonds", n: "Bond ladder", risk: 2, cx: false, hv: "OW", skus: [["SGD government bond ladder, 2–5 years", 1, 100000], ["USD IG bond ladder, 2–5 years", 0, 200000]] },
+    { id: 7, ac: "Bonds", n: "Single bonds", risk: 3, cx: false, hv: "N", skus: [["USD IG corporate bond 2029", 1, 200000], ["SGD statutory board bond 2031", 0, 250000]] },
+    { id: 8, ac: "Equities", n: "Global quality equity fund", risk: 4, cx: false, hv: "N", skus: [["Global quality equity fund", 1, 1000], ["World index ETF", 0, 1000]] },
+    { id: 9, ac: "Equities", n: "Asia income equity fund", risk: 4, cx: false, hv: "UW", skus: [["Asia dividend equity fund", 1, 1000]] },
+    { id: 10, ac: "Multi-asset", n: "Income multi-asset fund", risk: 3, cx: false, hv: "N", skus: [["Global income fund", 1, 1000], ["Asia income multi-asset fund", 0, 1000]] },
+    { id: 11, ac: "Multi-asset", n: "Balanced fund", risk: 3, cx: false, hv: "N", skus: [["Global balanced fund", 1, 1000]] },
+    { id: 12, ac: "Structured", n: "Capital-protected note", risk: 3, cx: true, hv: "N", skus: [["2-year capital-protected note on global equities", 1, 100000]] },
+    { id: 13, ac: "Structured", n: "Autocallable note", risk: 5, cx: true, hv: "N", tech: true, skus: [["Autocallable on a US tech basket", 1, 100000]] },
+    { id: 14, ac: "Insurance", n: "Term life cover", risk: 1, cx: false, hv: "N", skus: [["Term life, 20 years", 1, 0], ["Critical illness add-on", 0, 0]] },
+    { id: 15, ac: "Insurance", n: "Retirement income plan", risk: 2, cx: false, hv: "N", skus: [["Retirement income plan, payouts from 65", 1, 50000]] },
+    { id: 16, ac: "Insurance", n: "Whole life with legacy rider", risk: 2, cx: false, hv: "N", skus: [["Whole life legacy plan", 1, 100000]] },
+    { id: 17, ac: "Planning services", n: "Estate planning referral", risk: 1, cx: false, hv: "N", skus: [["Will and trust referral", 1, 0]] },
+    { id: 18, ac: "Planning services", n: "Account consolidation", risk: 1, cx: false, hv: "N", skus: [["Transfer-in from other banks", 1, 0]] }
+  ];
+  var NF = FAM.length, NG = GAPS.length;
+
+  /* ================= Synthetic world with planted fit ================= */
+  var FIT = [];
+  for (var g = 0; g < NG; g++) { FIT.push(new Array(NF).fill(0)); }
+  [[0, 0, .5], [0, 5, .6], [0, 10, .5], [0, 11, .4], [0, 8, .3], [0, 3, .2],
+   [1, 11, .6], [1, 8, .4], [1, 5, .4], [1, 3, .35], [1, 12, .35], [1, 4, .2],
+   [2, 5, .5], [2, 11, .45], [2, 12, .45], [2, 3, .25],
+   [3, 10, .7], [3, 9, .5], [3, 6, .5], [3, 7, .4],
+   [4, 6, .7], [4, 0, .6], [4, 7, .45],
+   [5, 15, .7], [5, 11, .4], [5, 8, .4],
+   [6, 14, .85],
+   [7, 1, .75], [7, 5, .2],
+   [8, 16, .7], [8, 17, .7],
+   [9, 18, .8]].forEach(function (x) { FIT[x[0]][x[1]] = x[2]; });
+  var COMBO = [[3, 4, 6, .3], [5, 3, 15, .3], [1, 2, 12, .25], [8, 6, 16, .3], [0, 7, 1, .2]];
+  var PUSHED = { 13: { base: .03, push: { 1: .3, 0: .2 }, q: .15 }, 2: { base: .03, push: { 0: .3, 7: .25 }, q: .2 } };
+  var ARCH = [
+    { w: .25, m: { 0: .6, 1: .4, 6: .5, 5: .2 } },
+    { w: .20, m: { 3: .6, 4: .55, 5: .5, 2: .2 } },
+    { w: .20, m: { 6: .6, 7: .55, 5: .35, 0: .3 } },
+    { w: .15, m: { 8: .65, 9: .5, 3: .3, 6: .3 } },
+    { w: .20, m: { 1: .65, 2: .55, 0: .2 } }
+  ];
+  function relevance(c, f) {
+    var r = 0;
+    for (var g = 0; g < NG; g++) r += c[g] * FIT[g][f];
+    COMBO.forEach(function (cb) { if (cb[2] === f && c[cb[0]] >= .4 && c[cb[1]] >= .4) r += cb[3]; });
+    return r;
+  }
+  var POP = [];
+  (function build() {
+    var r = rng(11);
+    for (var i = 0; i < 3000; i++) {
+      var u = r(), a = 0, acc = 0;
+      for (var k = 0; k < ARCH.length; k++) { acc += ARCH[k].w; if (u <= acc) { a = k; break; } }
+      var c = [];
+      for (var g = 0; g < NG; g++) { var v = clamp((ARCH[a].m[g] || .04) + .18 * randn(r), 0, 1); c.push(v < .15 ? 0 : v); }
+      var yRaw = [], yOut = [], good = [];
+      for (var f = 0; f < NF; f++) {
+        var rel = relevance(c, f), P = PUSHED[f];
+        var pushed = 0; if (P) for (var pg in P.push) pushed += P.push[pg] * c[+pg];
+        var p = clamp((P ? P.base : .02) + pushed + .55 * rel, 0, .9);
+        var adopt = r() < p ? 1 : 0;
+        var q = P ? P.q : .25 + .6 * Math.min(1, rel / .6);
+        var ok = adopt && r() < q ? 1 : 0;
+        yRaw.push(adopt); good.push(ok); yOut.push(adopt ? (ok ? 1 : .15) : 0);
+      }
+      POP.push({ id: "S" + (10000 + i), c: c, yRaw: yRaw, yOut: yOut, good: good, arch: a });
+    }
+  })();
+  $("popN").textContent = POP.length.toLocaleString("en-US");
+
+  function learnLift(useOut) {
+    var key = useOut ? "yOut" : "yRaw", base = new Array(NF).fill(0), L = [];
+    POP.forEach(function (p) { for (var f = 0; f < NF; f++) base[f] += p[key][f]; });
+    base = base.map(function (b) { return b / POP.length; });
+    for (var g = 0; g < NG; g++) {
+      var wsum = 0, row = new Array(NF).fill(0);
+      POP.forEach(function (p) { var w = p.c[g]; if (!w) return; wsum += w; for (var f = 0; f < NF; f++) row[f] += w * p[key][f]; });
+      L.push(row.map(function (v, f) { return wsum ? v / wsum : base[f]; }));
+    }
+    var D = L.map(function (row) { return row.map(function (v, f) { return v - base[f]; }); });
+    return { L: L, D: D, base: base, key: key };
+  }
+  function comboLift(c, model) {
+    var idx = c.map(function (v, g) { return [v, g]; }).sort(function (a, b) { return b[0] - a[0]; });
+    if (idx[1][0] < .4) return null;
+    var g1 = idx[0][1], g2 = idx[1][1], sub = POP.filter(function (p) { return p.c[g1] >= .4 && p.c[g2] >= .4; });
+    if (sub.length < 25) return { g1: g1, g2: g2, n: sub.length, lift: null };
+    var lift = [];
+    for (var f = 0; f < NF; f++) lift.push(sub.reduce(function (s, p) { return s + p[model.key][f]; }, 0) / sub.length);
+    return { g1: g1, g2: g2, n: sub.length, lift: lift };
+  }
+  function neighbours(c, k) {
+    var nc = Math.sqrt(c.reduce(function (s, v) { return s + v * v; }, 0)) || 1;
+    return POP.map(function (p) {
+      var d = 0, np = 0;
+      for (var g = 0; g < NG; g++) { d += c[g] * p.c[g]; np += p.c[g] * p.c[g]; }
+      return { p: p, sim: d / (nc * (Math.sqrt(np) || 1)) };
+    }).sort(function (a, b) { return b.sim - a.sim; }).slice(0, k);
+  }
+
+  /* ================= Showcase customers ================= */
+  var CL = [
+    { k: "A", n: "Accumulator, 34", desc: "Tech professional, new parent; salary credits growing, large cash balance, employer stock held", risk: 4, cka: false, cash: 180000,
+      goals: [["Wealth accumulation", .9, "stated"], ["Life and mortgage protection", .6, "ml", .78, "Newborn-related spending; asked about cover"], ["Retirement", .3, "ml", .64, "Age and income band"]],
+      gaps: [[0, .7, null, "Cash 34% of portfolio vs 10% plan"], [1, .6, null, "Employer and US tech stock 38% of portfolio"], [6, null, .6, "No life cover on file; dependants inferred from spending"], [5, null, .25, "Projection at current savings rate"]],
+      events: [0, 1, 2, 3, 5, 6, 9, 11, 12] },
+    { k: "B", n: "Pre-retiree, 58", desc: "Business owner, retiring in 5 years; large deposits maturing; wants income", risk: 2, cka: false, cash: 820000,
+      goals: [["Retirement", .9, "stated"], ["Regular income", .8, "stated"], ["Capital preservation", .6, "ml", .81, "Risk profile and product history"]],
+      gaps: [[4, .75, null, "S$800k of deposits maturing in 6 months"], [3, .5, .55, "Portfolio yield 2.1% vs 3.5% stated need"], [5, null, .6, "Projection: 74% of target retirement income"], [2, .2, null, "Two holdings above risk profile"]],
+      events: [0, 1, 5, 7, 8, 6, 10, 11, 12] },
+    { k: "C", n: "Family builder, 42", desc: "Two children; UK university fees from 2029; single income household", risk: 3, cka: true, cash: 95000,
+      goals: [["Life and mortgage protection", .8, "stated"], ["Education and milestones", .8, "ml", .86, "Tuition payments in GBP; asked about university costs"], ["Wealth accumulation", .5, "stated"], ["Retirement", .4, "ml", .58, "Age band"]],
+      gaps: [[6, .4, .7, "Cover 3x income vs 10x guideline"], [7, null, .8, "Future GBP costs, assets all in SGD"], [5, null, .4, "Projection at current savings rate"], [0, .3, null, "Cash 18% of portfolio vs 10% plan"]],
+      events: [0, 7, 8, 4, 6, 10, 12] },
+    { k: "D", n: "Legacy planner, 67", desc: "Retired; three adult children; assets at several banks", risk: 2, cka: false, cash: 400000,
+      goals: [["Legacy", .9, "stated"], ["Capital preservation", .8, "stated"], ["Regular income", .5, "ml", .7, "Regular withdrawals"]],
+      gaps: [[8, .5, .8, "No nominee or trust on file; asked about inheritance"], [9, null, .7, "Regular transfers to other banks"], [3, .3, null, "Withdrawals above portfolio income"]],
+      events: [0, 12, 0, 8, 10, 12] },
+    { k: "E", n: "Active trader, 45", desc: "Self-directed; trades weekly; portfolio risk above stated profile", risk: 3, cka: true, cash: 60000,
+      goals: [["Wealth accumulation", .95, "stated"], ["Capital preservation", .3, "ml", .55, "Drawdown questions after sell-offs"]],
+      gaps: [[1, .8, null, "Top 3 stocks 52% of portfolio"], [2, .7, null, "Portfolio risk 5 vs profile 3"], [0, .2, null, "Cash 14% vs 10% plan"]],
+      events: [0, 1, 2, 3, 9, 11, 0, 6, 9] }
+  ];
+  function clientVector(cl, useML) {
+    var c = new Array(NG).fill(0);
+    cl.gaps.forEach(function (x) { var v = useML ? (x[2] !== null ? x[2] : x[1]) : x[1]; if (v !== null) c[x[0]] = v; });
+    return c;
+  }
+
+  /* ================= Matching ================= */
+  var state = { ci: 0, ml: true, out: true, step: -1 };
+  var MODEL = { true: learnLift(true), false: learnLift(false) };
+  function matchProducts(cl, c, model) {
+    var csum = c.reduce(function (s, v) { return s + v; }, 0) || 1;
+    var s1 = [], s2 = new Array(NF).fill(0), s3 = new Array(NF).fill(0);
+    for (var f = 0; f < NF; f++) { var v = 0; for (var g = 0; g < NG; g++) v += c[g] * Math.max(0, model.D[g][f]); s1.push(v / csum); }
+    var nn = neighbours(c, 25), simSum = nn.reduce(function (s, x) { return s + x.sim; }, 0) || 1;
+    for (f = 0; f < NF; f++) { var m = nn.reduce(function (s, x) { return s + x.sim * x.p[model.key][f]; }, 0) / simSum; s2[f] = Math.max(0, m - model.base[f]); }
+    var combo = comboLift(c, model);
+    if (combo && combo.lift) for (f = 0; f < NF; f++) s3[f] = Math.max(0, combo.lift[f] - Math.max(model.L[combo.g1][f], model.L[combo.g2][f]));
+    function norm(a) { var mx = Math.max.apply(null, a) || 1; return a.map(function (v) { return v / mx; }); }
+    var n1 = norm(s1), n2 = norm(s2), n3 = norm(s3);
+    var list = FAM.map(function (fm, f) { return { f: fm, a: n1[f], b: n2[f], cmb: n3[f], score: .5 * n1[f] + .35 * n2[f] + .15 * n3[f] }; });
+    list.forEach(function (x) { x.rules = rulesFor(cl, c, x.f); if (x.rules.down) x.score *= .7; });
+    list.sort(function (a, b) { return b.score - a.score; });
+    var shown = 0, seenAc = {};
+    list.forEach(function (x) {
+      if (x.rules.status === "block") { x.final = "blocked"; return; }
+      if (shown < 3 && seenAc[x.f.ac]) { x.final = "held"; x.rules.notes.push(["held", "Same asset class as a higher pick, for diversity"]); return; }
+      if (shown < 3) {
+        var sku = pickSku(cl, x.f);
+        if (!sku) { x.final = "held"; x.rules.notes.push(["held", "No L3 product within the customer’s investable cash"]); return; }
+        x.final = "rec"; shown++; seenAc[x.f.ac] = true; x.sku = sku;
+      } else x.final = "rest";
+    });
+    return { list: list, nn: nn, combo: combo };
+  }
+  function rulesFor(cl, c, fm) {
+    var notes = [], status = "pass", down = false;
+    if (fm.risk > cl.risk) { status = "block"; notes.push(["block", "Risk rating " + fm.risk + " above customer profile " + cl.risk]); }
+    if (fm.tech && c[1] >= .5) { status = "block"; notes.push(["block", "Adds to the concentrated exposure"]); }
+    if (status !== "block" && fm.cx && !cl.cka) { status = "route"; notes.push(["route", "Needs CKA: route to the RM"]); }
+    if (fm.hv === "UW") { down = true; notes.push(["down", "House view underweight: down-ranked"]); }
+    if (status === "pass" && !notes.length) notes.push(["pass", "Suitable, eligible, on the shelf"]);
+    return { status: status, notes: notes, down: down };
+  }
+  function pickSku(cl, fm) {
+    var c = fm.skus.slice().sort(function (a, b) { return b[1] - a[1]; });
+    for (var i = 0; i < c.length; i++) if (c[i][2] <= cl.cash) return c[i][0];
+    return null;
+  }
+
+
+  /* ================= Stage model (HMM) ================= */
+  var ST = ["Monitor and review", "Understand", "Optimize", "Plan", "Transact"];
+  var TR = [[.80, .07, .05, .05, .03], [.30, .50, .15, .04, .01], [.20, .07, .50, .05, .18], [.25, .12, .05, .56, .02], [.50, .02, .06, .10, .32]];
+  var PI0 = [.9, .025, .025, .025, .025];
+  var EV = [
+    ["Opened portfolio overview", [.40, .10, .06, .08, .04]],
+    ["Opened a market or maturity alert", [.25, .12, .05, .03, .02]],
+    ["Asked why a holding moved", [.02, .30, .04, .02, .01]],
+    ["Viewed exposure breakdown", [.04, .20, .12, .05, .02]],
+    ["Read house view or research", [.04, .14, .14, .06, .02]],
+    ["Asked what to do with cash", [.01, .04, .22, .06, .03]],
+    ["Compared products", [.01, .03, .25, .06, .08]],
+    ["Used the goal planner", [.01, .01, .03, .30, .01]],
+    ["Asked about education or retirement funding", [.01, .05, .04, .25, .01]],
+    ["Opened an order ticket", [.005, .01, .07, .01, .30]],
+    ["Requested an RM call", [.01, .04, .07, .10, .12]],
+    ["Submitted an order or e-signed", [.005, .005, .01, .01, .30]],
+    ["No activity for 7 days", [.20, .04, .03, .05, .02]]
+  ];
+  (function normEm() {
+    for (var s = 0; s < 5; s++) { var t = EV.reduce(function (a, e) { return a + e[1][s]; }, 0); EV.forEach(function (e) { e[1][s] = e[1][s] / t; }); }
+  })();
+  function forward(evs, upto) {
+    var a = PI0.slice(), hist = [];
+    for (var t = 0; t <= upto; t++) {
+      var e = EV[evs[t]][1], n = [];
+      for (var j = 0; j < 5; j++) { var s = 0; for (var i = 0; i < 5; i++) s += a[i] * TR[i][j]; n.push(s * e[j]); }
+      var z = n.reduce(function (x, y) { return x + y; }, 0); a = n.map(function (v) { return v / z; }); hist.push(a);
+    }
+    return upto < 0 ? PI0.slice() : a;
+  }
+
+  function hubSvg(cur) {
+    var W = 360, H = 300, cx = 180, cy = 150;
+    /* internal order: 0 Monitor and review, 1 Understand, 2 Optimize, 3 Plan, 4 Transact */
+    var pos = [[cx, cy], [294, 58], [294, 242], [66, 58], [66, 242]];
+    var R = [52, 46, 46, 46, 46];
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ds-gray-dark)"/></marker><marker id="ahk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ds-color-black)"/></marker></defs>';
+    function edge(i, j, bend, strong) {
+      var x1 = pos[i][0], y1 = pos[i][1], x2 = pos[j][0], y2 = pos[j][1];
+      var dx = x2 - x1, dy = y2 - y1, L = Math.sqrt(dx * dx + dy * dy), r1 = R[i] + 2, r2 = R[j] + 6;
+      var sx = x1 + dx / L * r1, sy = y1 + dy / L * r1, ex = x2 - dx / L * r2, ey = y2 - dy / L * r2;
+      var mx = (sx + ex) / 2 - dy / L * bend, my = (sy + ey) / 2 + dx / L * bend;
+      return '<path d="M' + sx.toFixed(1) + ' ' + sy.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + ex.toFixed(1) + ' ' + ey.toFixed(1) + '" style="fill:none;stroke:var(' + (strong ? "--ds-color-black" : "--ds-gray-dark") + ');stroke-width:' + (strong ? 1.5 : 1.2) + '" marker-end="url(#' + (strong ? "ahk" : "ah") + ')"/>';
+    }
+    [1, 2, 3, 4].forEach(function (k) { s += edge(0, k, 9, false) + edge(k, 0, 9, false); });
+    s += edge(3, 1, -14, true) + edge(1, 2, -14, true) + edge(2, 4, -14, true) + edge(4, 3, -14, true);
+    pos.forEach(function (p, i) {
+      var on = i === cur;
+      s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + R[i] + '" style="fill:var(' + (on ? "--ds-color-company-red" : "--ds-color-white") + ');stroke:var(' + (on ? "--ds-color-company-red" : "--ds-color-black") + ');stroke-width:' + (i === 0 ? 2 : 1.5) + '"/>';
+      var tc = on ? "--ds-text-on-color" : "--ds-text-black";
+      if (i === 0) {
+        s += '<text x="' + p[0] + '" y="' + (p[1] - 8) + '" text-anchor="middle" style="font-weight:700;fill:var(' + tc + ')">Monitor</text>';
+        s += '<text x="' + p[0] + '" y="' + (p[1] + 8) + '" text-anchor="middle" style="font-weight:700;fill:var(' + tc + ')">and review</text>';
+        s += '<text x="' + p[0] + '" y="' + (p[1] + 26) + '" text-anchor="middle" style="fill:var(' + (on ? "--ds-text-on-color" : "--ds-text-regular") + ')">always on</text>';
+      } else {
+        s += '<text x="' + p[0] + '" y="' + (p[1] + 5) + '" text-anchor="middle" style="font-weight:700;fill:var(' + tc + ')">' + ST[i] + "</text>";
+      }
+    });
+    return s + "</svg>";
+  }
+
+
+  state.preview = null;
+  var lastRec = null, lastStage = 0;
+  var DORD = [0, 3, 1, 2, 4];  /* display order: Monitor and review, Plan, Understand, Optimize, Transact */
+  var CAT = { "Wealth accumulation": "Investment", "Regular income": "Investment", "Capital preservation": "Investment", "Retirement": "Investment", "Education and milestones": "Investment", "Life and mortgage protection": "Protection", "Legacy": "Legacy" };
+  var WHO = [
+    { demo: [["Age", "34"], ["Life stage", "Married, one child under 2"], ["Residence", "Singapore"]], rel: [["Tier and tenure", "Premier, 6 years"], ["Products held", "Salary account, credit card, unit trusts, shares"], ["RM coverage", "Premier team"]],
+      beh: [["Lifestyle and values", "High spend on travel and dining", "ml", .76], ["Family values", "New parent: childcare and baby spending", "ml", .82], ["Risk tolerance", "Risk profile 4, growth", "rule"], ["Financial literacy", "Trades funds online; reads research", "ml", .7], ["Tech savviness", "Uses the app daily", "rule"]],
+      segR: "Premier · young family", segM: ["Self-directed accumulator", .81] },
+    { demo: [["Age", "58"], ["Life stage", "Married, two adult children"], ["Residence", "Singapore"]], rel: [["Tier and tenure", "Premier Private Client, 14 years"], ["Products held", "Business account, fixed deposits, bonds"], ["RM coverage", "Dedicated RM"]],
+      beh: [["Lifestyle and values", "Moderate spend; business travel", "ml", .68], ["Family values", "Supports adult children", "ml", .72], ["Risk tolerance", "Risk profile 2, conservative", "rule"], ["Financial literacy", "Prefers RM explanations", "ml", .75], ["Tech savviness", "Uses the app weekly", "rule"]],
+      segR: "Premier Private Client · pre-retirement", segM: ["Income-seeking delegator", .84] },
+    { demo: [["Age", "42"], ["Life stage", "Married, two children (9 and 12)"], ["Residence", "Singapore"]], rel: [["Tier and tenure", "Premier, 9 years"], ["Products held", "Mortgage, salary account, insurance, unit trusts"], ["RM coverage", "Premier team"]],
+      beh: [["Lifestyle and values", "Education and family spend", "ml", .8], ["Family values", "Children’s education a priority: tuition payments", "ml", .86], ["Risk tolerance", "Risk profile 3, balanced", "rule"], ["Financial literacy", "Asks many planning questions", "ml", .66], ["Tech savviness", "Uses the WoW avatar", "rule"]],
+      segR: "Premier · established family", segM: ["Planner who checks before acting", .77] },
+    { demo: [["Age", "67"], ["Life stage", "Widowed, three adult children"], ["Residence", "Singapore"]], rel: [["Tier and tenure", "Premier Private Client, 22 years"], ["Products held", "Fixed deposits, bonds; accounts at several banks"], ["RM coverage", "Dedicated RM"]],
+      beh: [["Lifestyle and values", "Low, stable spend", "ml", .7], ["Family values", "Regular transfers to children", "ml", .83], ["Risk tolerance", "Risk profile 2, conservative", "rule"], ["Financial literacy", "Experienced; prefers meeting in person", "ml", .64], ["Tech savviness", "Rarely uses the app", "rule"]],
+      segR: "Premier Private Client · retired", segM: ["Legacy-focused preserver", .88] },
+    { demo: [["Age", "45"], ["Life stage", "Single, no dependants"], ["Residence", "Singapore"]], rel: [["Tier and tenure", "Premier, 5 years"], ["Products held", "Brokerage account, shares, structured notes"], ["RM coverage", "Premier team"]],
+      beh: [["Lifestyle and values", "High discretionary spend", "ml", .66], ["Family values", "No dependants", "rule"], ["Risk tolerance", "Risk profile 3, but trades like a 5", "ml", .79], ["Financial literacy", "Very active; uses research daily", "ml", .85], ["Tech savviness", "Daily app and trading use", "rule"]],
+      segR: "Premier · mid-career", segM: ["Active self-directed trader", .9] }
+  ];
+
+  /* ================= Helpers ================= */
+  function srcTag(src, conf) {
+    if (src === "stated") return '<span class="tag tag--stated">Stated</span>';
+    if (src === "rule") return '<span class="tag tag--rule">Rule</span>';
+    return '<span class="tag tag--ml">AI · ' + Math.round(conf * 100) + "%</span>";
+  }
+  function prio(v) { var l = v >= .7 ? "High" : v >= .4 ? "Medium" : "Low"; return '<span class="prio' + (v >= .7 ? " hi" : "") + '">' + l + "</span>"; }
+  function bar(label, v, hl, tag, ev) {
+    return '<div><div class="bar-label"><span>' + (hl ? "<b>" + label + "</b>" : label) + " " + tag + '</span><span class="bar-val">' + fmt(v * 100) + '</span></div><div class="bar-track"><div class="bar-fill' + (hl ? " hl" : "") + '" style="width:' + (v * 100) + '%"></div></div>' + (ev ? '<span class="ev">' + ev + "</span>" : "") + "</div>";
+  }
+  var NOTE = { pass: ["Pass", ""], block: ["Blocked", " tag--block"], route: ["Route to RM", " tag--route"], down: ["Down-ranked", " tag--down"], held: ["Held back", " tag--down"] };
+  function noteTag(n) { var t = NOTE[n[0]]; return '<span class="tag' + t[1] + '">' + (n[0] === "pass" ? ICON_OK : "") + t[0] + "</span>"; }
+  function picks() { return lastRec.list.filter(function (x) { return x.final === "rec"; }); }
+  function custLine() { var cl = CL[state.ci]; return "<b>Customer " + cl.k + ": " + cl.n + ".</b> " + cl.desc + ". Risk profile " + cl.risk + "; CKA " + (cl.cka ? "passed" : "not done") + "; investable cash S$" + cl.cash.toLocaleString("en-US") + "."; }
+
+  /* ================= Overview grid ================= */
+  (function () {
+    var STEPS = [
+      ["who", "Who you are", "Tier, age, life stage and products held", "Behavioral segment from spending, trading and app use", "Profile and behavioral segment"],
+      ["matters", "What matters to you", "Measurable concerns: idle cash, concentration, maturities", "Unstated goals and concerns, with a confidence", "Goals and concerns with priorities"],
+      ["interest", "What may interest you", "Expert model linking concerns to products", "Products that helped people like you", "Ranked L1 and L2 products"],
+      ["product", "Which product fits", "Suitability, CKA, house view and ticket size", "Preferred product type orders the options", "Up to three L3 products"],
+      ["when", "When to engage", "Clear events set the stage directly", "Stage model reads the event stream", "Current journey stage"],
+      ["action", "Next best action", "Stage gate, quiet hours, consent, push limits", "Wording in the customer’s tone, from house views", "What WoW says, and what next"]
+    ];
+    var h = '<div class="rl" style="--c:1;--r:2">Rule-based</div><div class="rl" style="--c:1;--r:3">AI-based</div><div class="rl" style="--c:1;--r:4">Output</div>';
+    STEPS.forEach(function (s, i) {
+      var c = i + 2;
+      h += '<button class="hd" data-go="' + s[0] + '" style="--c:' + c + ';--r:1"><span class="n">' + (i + 1) + "</span>" + s[1] + "</button>";
+      h += '<div class="cell r" style="--c:' + c + ';--r:2"><span class="tag tag--rule ml">Rule-based</span><br class="ml">' + s[2] + "</div>";
+      h += '<div class="cell m" style="--c:' + c + ';--r:3"><span class="tag tag--ml ml">AI-based</span><br class="ml">' + s[3] + "</div>";
+      h += '<div class="cell o" style="--c:' + c + ';--r:4">' + s[4] + "</div>";
+    });
+    $("mgrid").innerHTML = h;
+  })();
+
+  /* ================= Step 1 ================= */
+  function renderWho() {
+    var w = WHO[state.ci];
+    function list(title, rows) {
+      return '<div><div class="colhead">' + title + '</div><dl class="kv">' + rows.filter(function (r) { return state.ml || r[2] !== "ml"; }).map(function (r) {
+        return "<div><dt>" + r[0] + " " + (r[2] ? srcTag(r[2], r[3]) : srcTag("rule")) + "</dt><dd>" + r[1] + "</dd></div>";
+      }).join("") + "</dl></div>";
+    }
+    $("profile").innerHTML = list("Demographics", w.demo) + list("Relationship", w.rel) + list("Behaviors", w.beh);
+    $("segBox").innerHTML = '<div><span class="cat">Rules segment</span><span class="t">' + w.segR + '</span><span class="ev">From tier and life stage in bank records</span></div>' +
+      (state.ml ? '<div><span class="cat">Behavioral segment ' + srcTag("ml", w.segM[1]) + '</span><span class="t">' + w.segM[0] + '</span><span class="ev">Clustering on spending, trading, app use and RM contact</span></div>' : '<div><span class="cat">Behavioral segment</span><span class="t muted">Switched off</span><span class="ev">Needs the ML engine</span></div>');
+  }
+
+  /* ================= Step 2 ================= */
+  function renderMatters() {
+    var cl = CL[state.ci];
+    var goals = cl.goals.filter(function (x) { return state.ml || x[2] === "stated"; }).map(function (x) { return { n: x[0], v: x[1], src: x[2], conf: x[3], ev: x[4], gaps: [] }; });
+    cl.gaps.forEach(function (x) {
+      var v = state.ml ? (x[2] !== null ? x[2] : x[1]) : x[1];
+      if (v === null) return;
+      var src = state.ml && x[2] !== null ? "ml" : "rule", gn = GAPS[x[0]].goal;
+      var goal = goals.filter(function (g) { return g.n === gn; })[0];
+      if (!goal) { goal = { n: gn, v: null, gaps: [] }; goals.push(goal); }
+      goal.gaps.push({ g: x[0], v: v, src: src, ev: x[3] });
+    });
+    goals.sort(function (a, b) { return (b.v || 0) - (a.v || 0); });
+    $("goalTree").innerHTML = goals.map(function (g, i) {
+      var ind = g.gaps.length + (g.ev ? 1 : 0) + (g.src === "stated" ? 1 : 0);
+      var head = '<span class="cat">' + (CAT[g.n] || "") + '</span><div class="gh"><span class="gn">' + g.n + " " + (g.v === null ? '<span class="tag">Goal not on file</span>' : prio(g.v) + " " + srcTag(g.src, g.conf)) + '</span><span class="small muted">' + ind + " supporting indicator" + (ind === 1 ? "" : "s") + "</span></div>" +
+        (g.v === null ? "" : '<div class="bar-track"><div class="bar-fill' + (i === 0 ? " hl" : "") + '" style="width:' + g.v * 100 + '%"></div></div>') + (g.ev ? '<span class="ev">' + g.ev + "</span>" : "");
+      var gaps = g.gaps.length ? g.gaps.sort(function (a, b) { return b.v - a.v; }).map(function (x) { return bar("Concern: " + GAPS[x.g].k.toLowerCase(), x.v, false, prio(x.v) + " " + srcTag(x.src, .7 + .05 * (x.g % 4)), x.ev); }).join("") : '<span class="nogap">No concern found for this goal</span>';
+      return '<div class="goal">' + head + '<div class="gaps">' + gaps + "</div></div>";
+    }).join("");
+  }
+
+  /* ================= Step 3 ================= */
+  function renderInterest() {
+    var cl = CL[state.ci], c = clientVector(cl, state.ml), model = MODEL[state.out];
+    var R = matchProducts(cl, c, model); lastRec = R;
+    var top = R.list.slice(0, 6), mx = Math.max.apply(null, top.map(function (x) { return x.score; })) || 1, rank = 0;
+    $("recBars").innerHTML = top.map(function (x) {
+      var pick = x.final === "rec"; if (pick) rank++;
+      var em = 0; for (var g = 0; g < NG; g++) em += c[g] * (FIT[g][x.f.id] >= .3 ? 1 : 0);
+      var lead = pick ? '<span class="tag tag--pick">Pick ' + rank + "</span>" : noteTag(x.rules.notes.filter(function (n) { return n[0] !== "pass"; })[0] || ["pass"]);
+      var w = x.score / mx * 100, tot = (.5 * x.a + .35 * x.b + .15 * x.cmb) || 1;
+      var segs = [[.5 * x.a, "seg1"], [.35 * x.b, "seg2"], [.15 * x.cmb, "seg3"]].map(function (s) { return '<div class="' + s[1] + '" style="width:' + (s[0] / tot * w) + '%"></div>'; }).join("");
+      var why = x.rules.notes.filter(function (n) { return n[0] !== "pass"; }).map(function (n) { return n[1]; }).join("; ");
+      return '<div class="rrow"><div><div class="bar-label"><span>' + (pick ? "<b>" + x.f.n + "</b>" : x.f.n) + ' <span class="muted">· L1 ' + x.f.ac + "</span> " + (em >= .3 ? '<span class="tag tag--rule">Expert model</span>' : "") + '</span><span class="bar-val">' + fmt(w) + '</span></div><div class="bar-track">' + segs + "</div>" + (why ? '<span class="ev">' + why + "</span>" : "") + '</div><div class="rtag">' + lead + "</div></div>";
+    }).join("");
+    $("recBars").innerHTML = '<div class="rrow rh"><span>AI-based score</span><span>After rules</span></div>' + $("recBars").innerHTML;
+    $("nnTable").innerHTML = "<thead><tr><th>Customer</th><th class=\"num\">Similarity</th><th>Took up</th></tr></thead><tbody>" +
+      R.nn.slice(0, 5).map(function (x) {
+        var ad = x.p.yRaw.map(function (a, f) { return a ? f : -1; }).filter(function (f) { return f >= 0; });
+        var txt = ad.length ? ad.slice(0, 3).map(function (f) { return FAM[f].n + (x.p.good[f] ? " ✓" : " ✗"); }).join("; ") : "None";
+        return "<tr><td>" + x.p.id + '</td><td class="num">' + fmt(x.sim * 100) + "%</td><td>" + txt + "</td></tr>";
+      }).join("") + "</tbody>";
+    var cmb = R.combo;
+    if (cmb && cmb.lift) {
+      var best = cmb.lift.map(function (v, f) { return [v - Math.max(model.L[cmb.g1][f], model.L[cmb.g2][f]), f]; }).sort(function (a, b) { return b[0] - a[0]; })[0];
+      var f0 = best[1], single = Math.max(model.L[cmb.g1][f0], model.L[cmb.g2][f0]);
+      $("comboNote").innerHTML = cmb.n + " customers share this customer’s top two concerns, <b>" + GAPS[cmb.g1].k.toLowerCase() + "</b> and <b>" + GAPS[cmb.g2].k.toLowerCase() + "</b>. " + fmt(cmb.lift[f0] * 100) + "% of them took up " + FAM[f0].n.toLowerCase() + ", against " + fmt(single * 100) + "% with either concern alone.";
+    } else $("comboNote").textContent = "This customer has no strong second concern, so the combination signal doesn’t apply.";
+    var strong = c.map(function (v, g) { return [v, g]; }).filter(function (x) { return x[0] >= .4; }).map(function (x) { return x[1]; });
+    var h = "<thead><tr><th>L2 product</th>" + GAPS.map(function (gp, g) { return '<th class="' + (strong.indexOf(g) >= 0 ? "on" : "") + '">' + gp.s + "</th>"; }).join("") + "</tr></thead><tbody>";
+    FAM.forEach(function (fm, f) {
+      h += '<tr><td class="rl">' + fm.n + "</td>";
+      for (var g = 0; g < NG; g++) { var v = model.D[g][f] * 100, cls = v < 2 ? "h0" : v < 5 ? "h1" : v < 10 ? "h2" : v < 20 ? "h3" : "h4"; h += '<td class="' + cls + '">' + (v >= 0 ? "+" : "") + fmt(v) + "</td>"; }
+      h += "</tr>";
+    });
+    $("heat").innerHTML = h + "</tbody>";
+  }
+
+  /* ================= Step 4 ================= */
+  function renderProduct() {
+    var cl = CL[state.ci], P = picks();
+    $("paths").innerHTML = P.length ? P.map(function (x, i) {
+      var sku = x.f.skus.filter(function (s) { return s[0] === x.sku; })[0];
+      var why = (sku[1] ? "House-preferred" : "Next available") + (sku[2] ? "; minimum S$" + sku[2].toLocaleString("en-US") + " within the customer’s S$" + cl.cash.toLocaleString("en-US") : "; no minimum");
+      var rule = x.rules.notes.map(function (n) { return noteTag(n) + ' <span class="ev" style="display:inline">' + n[1] + "</span>"; }).join(" ");
+      return '<div class="pathwrap"><p class="eyebrow">Pick ' + (i + 1) + '</p><div class="path"><div class="lvl"><span class="k">L1 · asset class</span><span class="t">' + x.f.ac + '</span></div><span class="arr" aria-hidden="true"></span><div class="lvl"><span class="k">L2 · product</span><span class="t">' + x.f.n + '</span><span class="ev">Ranked in step 3</span></div><span class="arr" aria-hidden="true"></span><div class="lvl sku"><span class="k">L3 · product (SKU)</span><span class="t">' + x.sku + '</span><span class="ev">' + why + '</span></div></div><div style="margin-top:var(--ds-space-03)">' + rule + "</div></div>";
+    }).join("") : '<p class="small">No L2 product passes the rules for this customer; WoW hands over to the RM.</p>';
+    var sev = { block: 4, route: 3, held: 2, down: 1, pass: 0 };
+    var rest = lastRec.list.filter(function (x) { return x.final === "blocked" || x.final === "held" || (x.rules.status === "route" && x.final !== "rec"); }).slice(0, 5);
+    $("notShown").innerHTML = "<thead><tr><th>L2 product</th><th>Rule</th><th>Reason</th></tr></thead><tbody>" + (rest.length ? rest.map(function (x) {
+      var n = x.rules.notes.slice().sort(function (p1, p2) { return sev[p2[0]] - sev[p1[0]]; })[0] || ["pass", ""];
+      return '<tr><td class="lab">' + x.f.n + "</td><td>" + noteTag(n) + "</td><td>" + n[1] + "</td></tr>";
+    }).join("") : '<tr><td colspan="3">Nothing among the top-ranked L2 products was blocked.</td></tr>') + "</tbody>";
+    var byF = {}; lastRec.list.forEach(function (x) { byF[x.f.id] = x; });
+    var acs = []; FAM.forEach(function (f) { if (acs.indexOf(f.ac) < 0) acs.push(f.ac); });
+    $("phGrid").innerHTML = acs.map(function (ac) {
+      var fams = FAM.filter(function (f) { return f.ac === ac; });
+      return '<div class="ds-card ac"><h4><span>L1 · ' + ac + "</span></h4>" + fams.map(function (f) {
+        var x = byF[f.id], rec = x.final === "rec";
+        var badge = rec ? '<span class="tag tag--pick">Pick ' + (P.indexOf(x) + 1) + "</span>" : x.rules.status === "block" ? '<span class="tag tag--block">Blocked</span>' : "";
+        return '<div class="fam' + (rec ? " rec" : " mute") + '"><span class="fn">L2 · ' + f.n + " " + badge + "</span><ul>" + f.skus.map(function (s) { var sel = rec && x.sku === s[0]; return '<li class="' + (sel ? "sel" : "") + '">L3 · ' + s[0] + (sel ? " · selected" : "") + "</li>"; }).join("") + "</ul></div>";
+      }).join("") + "</div>";
+    }).join("");
+  }
+
+  /* ================= Step 5 ================= */
+  var playT = null;
+  function renderWhen() {
+    var cl = CL[state.ci], evs = cl.events, k = state.step;
+    var post = forward(evs, k), cur = post.indexOf(Math.max.apply(null, post));
+    lastStage = cur;
+    $("hub").innerHTML = hubSvg(cur);
+    $("evList").innerHTML = evs.map(function (e, i) { return '<li class="' + (i < k ? "done" : i === k ? "cur" : "") + '"><span class="n">' + (i + 1) + "</span><span>" + EV[e][0] + "</span><span>" + (i === k ? "now" : "") + "</span></li>"; }).join("");
+    $("postBars").innerHTML = DORD.map(function (i) { return bar(ST[i], post[i], i === cur, "", ""); }).join("") +
+      '<p class="small muted" style="margin:0">' + (k < 0 ? "Before any event: monitor and review by default." : "After event " + (k + 1) + " of " + evs.length + ".") + "</p>";
+    $("stepBtn").disabled = k >= evs.length - 1;
+    renderWhenModel(k, cur);
+  }
+  $("stepBtn").addEventListener("click", function () { stopPlay(); state.step = Math.min(CL[state.ci].events.length - 1, state.step + 1); state.preview = null; renderWhen(); renderAction(); });
+  $("resetBtn").addEventListener("click", function () { stopPlay(); state.step = -1; state.preview = null; renderWhen(); renderAction(); });
+  function stopPlay() { if (playT) { clearInterval(playT); playT = null; $("playBtn").textContent = "Play all"; } }
+  $("playBtn").addEventListener("click", function () {
+    if (playT) { stopPlay(); return; }
+    if (state.step >= CL[state.ci].events.length - 1) state.step = -1;
+    this.textContent = "Pause"; state.preview = null;
+    playT = setInterval(function () { if (state.step >= CL[state.ci].events.length - 1) { stopPlay(); return; } state.step++; renderWhen(); renderAction(); }, 1100);
+  });
+
+  /* ================= Step 6 ================= */
+  var GATE = {
+    0: ["Personalized triggers", "Targeted, timely investment triggers that complement the banking app; quiet unless something matters"],
+    3: ["Planning made easy", "Answers basic planning questions and simulates scenarios, using customer and bank context"],
+    1: ["Timely portfolio updates", "News and insight on what is happening in the customer’s portfolio"],
+    2: ["Ideas that fit me", "Investment ideas and nudges to act, with a brief for the RM behind the scenes"],
+    4: ["A nudge to execute", "Reminders to complete planned transactions; RM hand-off for complex products"]
+  };
+  function renderAction() {
+    var cl = CL[state.ci], cur = state.preview === null ? lastStage : state.preview, P = picks();
+    $("stagePills").innerHTML = DORD.map(function (i) { return '<button class="ds-btn--pill" data-i="' + i + '" aria-pressed="' + (i === cur) + '">' + ST[i] + (i === lastStage ? " · detected" : "") + "</button>"; }).join("");
+    $("gateTable").innerHTML = "<tbody>" + DORD.map(function (i) { return '<tr class="' + (i === cur ? "cur" : "") + '"><td class="lab">' + ST[i] + "</td><td><b>" + GATE[i][0] + ":</b> " + GATE[i][1] + "</td></tr>"; }).join("") + "</tbody>";
+    var c = clientVector(cl, state.ml), topGap = c.indexOf(Math.max.apply(null, c));
+    var goals = cl.goals.filter(function (x) { return state.ml || x[2] === "stated"; }).slice().sort(function (a, b) { return b[1] - a[1]; });
+    var act, line, next;
+    if (cur === 0) { act = "Stay quiet, keep watching"; line = "Your weekly brief: markets were steady and your portfolio is on track. I’ll flag anything that needs you."; next = "No product shown. Triggers keep being checked against this customer’s holdings and dates."; }
+    else if (cur === 1) { var ev = (cl.gaps.filter(function (x) { return x[0] === topGap; })[0] || [0, 0, 0, ""])[3]; act = "Explain what is happening"; line = "Here’s what stands out in your portfolio: " + GAPS[topGap].k.toLowerCase() + ". " + ev + ". Want to see what it means for your goals?"; next = "No product yet. If the customer asks what to do, the stage moves to Optimize."; }
+    else if (cur === 2) { act = "Show ideas that fit"; line = P.length ? "Three ideas fit your situation: " + P.map(function (x) { return x.sku + (x.rules.status === "route" ? " (with your RM)" : ""); }).join("; ") + ". Want to compare them?" : "Nothing on the shelf fits right now; your RM can help."; next = "L3 products from step 4 are shown with reasons; the RM gets a brief for complex ones."; }
+    else if (cur === 3) { act = "Make planning easy"; line = "Let’s look at your goals: " + goals.slice(0, 3).map(function (x) { return x[0].toLowerCase(); }).join(", ") + ". I’ll show how far each is funded today and what would close the gap."; next = "The selected products appear inside the plan, tied to the goal each one serves."; }
+    else { var t = P[0]; act = "Nudge to execute"; line = t ? (t.rules.status === "route" ? "This one needs a CKA check, so I’ve sent your RM the details. They’ll call you today." : "Ready when you are: " + t.sku + ". Pre-trade checks passed; confirm to place it.") : "Your RM will help you complete this."; next = "What was shown is logged with an ID; the outcome feeds back into the ML engine."; }
+    $("nbaBox").innerHTML = '<p class="eyebrow">Customer ' + cl.k + " · " + ST[cur] + "</p><h3>" + act + '</h3><p class="q">“' + line + '”</p><p class="small muted" style="margin:0"><b>Then:</b> ' + next + "</p>";
+    renderActionModel(cur, line);
+  }
+  $("stagePills").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; state.preview = +b.dataset.i; renderAction(); });
+
+  /* ================= Engines and data ================= */
+  var BUILD = [
+    ["1 · Who you are", "Segmentation", "Tier, age band, life stage, products held", "Clustering into behavioral segments; behavior scores (lifestyle, risk tolerance, financial literacy)", "Demographics; relationship and products held; card and account spending; trading; app use; RM contacts", "Daily batch"],
+    ["2 · What matters to you", "Segmentation", "Measurable concerns: idle cash vs plan, concentration, maturities, risk above profile", "Multi-label models infer unstated goals and concerns; rules act as labels (weak supervision); LLM extraction from conversations and RM notes", "Stated goals (fact-find, risk profiling); holdings with look-through; cash flows; maturities; in-force policies; conversations; RM notes", "Daily batch"],
+    ["3 · What may interest you", "Matching", "Expert model: concern-to-product links set by product experts", "Collaborative filtering on concern profiles, weighted by outcome; factorization models for concern combinations and new products", "Purchases and holdings by L2 product, about 3 years; holding periods and early redemptions; concern profile at time of purchase, rebuilt from history; product attributes", "Daily batch; retrain monthly"],
+    ["4 · Which product fits", "Guardrails", "Suitability, CKA, house view, concentration, diversity, ticket size", "Product-type preference model to order the L3 options", "Suitability matrix; CKA status; house views; live L3 products and minimum tickets; concentration limits", "Real time"],
+    ["5 · When to engage", "Triggers and stages", "Unambiguous events set the stage (e.g., order awaiting approval)", "Hidden Markov model fitted on unlabelled event streams; sequence models once logs are large", "Triggers; app screen and event logs; avatar questions; order tickets; RM contacts", "Real time"],
+    ["6 · Next best action", "Conversation", "Stage gate; quiet hours, consent, push limits", "A language model writes the reply in the customer’s tone, grounded in house views; uplift model decides whether a proactive push is worth sending", "Preferences (language, channel, quiet hours, consent); outcomes (opens, clicks, trades, RM bookings)", "Real time"]
+  ];
+  $("buildTable").innerHTML = "<thead><tr><th>Step</th><th>Building block</th><th>Rule-based: available immediately</th><th>AI-based: needs historical data and training</th><th>Data it needs</th><th>Refresh</th></tr></thead><tbody>" +
+    BUILD.map(function (r) { return '<tr><td class="lab">' + r[0] + "</td><td>" + r[1] + "</td><td>" + r[2] + "</td><td>" + r[3] + "</td><td>" + r[4] + "</td><td>" + r[5] + "</td></tr>"; }).join("") + "</tbody>";
+
+  /* ================= v1.3: model and data-science views ================= */
+  var SEGN = ["Self-directed accumulator", "Income-seeking delegator", "Planner who checks before acting", "Legacy-focused preserver", "Active self-directed trader"];
+  var MEMB = [[.81, .03, .09, .02, .05], [.04, .84, .07, .04, .01], [.10, .06, .77, .03, .04], [.02, .06, .03, .88, .01], [.06, .01, .02, .01, .90]];
+  var FEATN = ["Self-initiated share of trades", "Trades per month", "App sessions per week", "RM contacts per month", "Spend on family and education"];
+  var FEATV = [
+    [["78%", "72%"], ["6", "5"], ["9", "7"], ["0.3", "0.5"], ["21%", "12%"]],
+    [["15%", "20%"], ["1", "1"], ["2", "3"], ["2.5", "2.0"], ["6%", "8%"]],
+    [["45%", "50%"], ["2", "2"], ["5", "4"], ["1.0", "1.2"], ["28%", "25%"]],
+    [["10%", "12%"], ["0.5", "0.6"], ["0.5", "1"], ["1.5", "1.8"], ["9%", "7%"]],
+    [["96%", "92%"], ["24", "20"], ["14", "12"], ["0.1", "0.2"], ["2%", "3%"]]
+  ];
+  var EXPL = [
+    { item: "Goal: life and mortgage protection", base: .15, sig: [["Childcare and baby spending started 14 months ago", .31], ["No life policy on file", .20], ["Asked the avatar about insurance", .08], ["Salary credits up 18% year on year", .04]] },
+    { item: "Concern: retirement may be underfunded", base: .20, sig: [["Projected income at 65 is 74% of target", .30], ["Business owner with no pension plan on file", .18], ["Asked about retirement income twice", .12]] },
+    { item: "Goal: education and milestones", base: .19, sig: [["Tuition payments in GBP to a UK school", .34], ["Asked about university costs", .21], ["Children aged 9 and 12", .12]] },
+    { item: "Concern: wealth spread across banks", base: .12, sig: [["Regular transfers to other banks", .30], ["OCBC share of known assets falling", .18], ["RM notes mention another bank", .10]] },
+    { item: "Goal: capital preservation", base: .13, sig: [["Asked about drawdowns after two sell-offs", .22], ["Portfolio risk 5 vs profile 3", .12], ["Large loss in a top holding last quarter", .08]] }
+  ];
+  var PREFN = ["Funds", "ETFs", "Bonds", "Deposits", "Structured notes", "Insurance"];
+  var PREF = [[.34, .28, .08, .05, .07, .18], [.20, .04, .30, .28, .03, .15], [.30, .10, .12, .10, .08, .30], [.10, .02, .30, .38, .02, .18], [.18, .30, .06, .02, .40, .04]];
+  var TONE = ["Direct, data first", "Reassuring, plain language", "Explains trade-offs, invites questions", "Warm, unhurried, plain language", "Brief, numbers first"];
+  function bucket(v) { return v < .05 ? "h0" : v < .1 ? "h1" : v < .2 ? "h2" : v < .4 ? "h3" : "h4"; }
+
+  function renderWhoModel() {
+    var i = state.ci;
+    if (!state.ml) $("mv-who-bars").innerHTML = '<p class="small muted">AI-derived items are switched off in the customer example, so only the rule-based segment applies.</p>';
+    else { var m = MEMB[i], top = m.indexOf(Math.max.apply(null, m)); $("mv-who-bars").innerHTML = SEGN.map(function (n, k) { return bar(n, m[k], k === top, "", ""); }).join(""); }
+    $("mv-who-table").innerHTML = '<thead><tr><th>Feature</th><th class="num">This customer</th><th class="num">Segment average</th></tr></thead><tbody>' +
+      FEATN.map(function (f, k) { return "<tr><td>" + f + '</td><td class="num"><b>' + FEATV[i][k][0] + '</b></td><td class="num">' + FEATV[i][k][1] + "</td></tr>"; }).join("") + "</tbody>";
+  }
+  function renderMattersModel() {
+    var x = EXPL[state.ci], tot = x.base + x.sig.reduce(function (s, q) { return s + q[1]; }, 0);
+    $("mv-matters-title").textContent = "Why the model inferred “" + x.item + "” (confidence " + Math.round(tot * 100) + "%)";
+    if (!state.ml) { $("mv-matters").innerHTML = '<p class="small muted">AI-inferred items are switched off in the customer example; switch them on to see this inference.</p>'; return; }
+    var cum = 0, rows = [["Starting point: how common among similar customers", x.base, "fill"]].concat(x.sig.map(function (q) { return [q[0], q[1], "vi"]; }));
+    var h = rows.map(function (r, k) {
+      var sp = k === 0 ? 0 : cum; cum += r[1];
+      return '<div><div class="bar-label"><span>' + r[0] + '</span><span class="bar-val">' + (k === 0 ? fmt(r[1] * 100) + "%" : "+" + fmt(r[1] * 100) + " pts") + '</span></div><div class="bar-track"><div class="sp" style="width:' + sp * 100 + '%"></div><div class="bar-fill ' + (k === 0 ? "" : "vi") + '" style="width:' + r[1] * 100 + '%"></div></div></div>';
+    }).join("");
+    h += '<div><div class="bar-label"><span><b>Model confidence</b></span><span class="bar-val">' + fmt(tot * 100) + '%</span></div><div class="bar-track"><div class="bar-fill hl" style="width:' + tot * 100 + '%"></div></div></div>';
+    $("mv-matters").innerHTML = h;
+  }
+  function renderProductModel() {
+    var p = PREF[state.ci], top = p.indexOf(Math.max.apply(null, p));
+    $("mv-product-bars").innerHTML = PREFN.map(function (n, k) { return bar(n, p[k], k === top, "", ""); }).join("");
+    var sev = { block: 4, route: 3, held: 2, down: 1, pass: 0 }, rank = 0;
+    $("mv-product-rules").innerHTML = "<thead><tr><th>L2 product</th><th>Outcome</th><th>Rule</th></tr></thead><tbody>" + lastRec.list.slice(0, 8).map(function (x) {
+      var n = x.rules.notes.slice().sort(function (a, b) { return sev[b[0]] - sev[a[0]]; })[0] || ["pass", ""];
+      var out = x.final === "rec" ? '<span class="tag tag--pick">Pick ' + (++rank) + "</span>" : noteTag(n);
+      return '<tr><td class="lab">' + x.f.n + "</td><td>" + out + "</td><td>" + n[1] + "</td></tr>";
+    }).join("") + "</tbody>";
+  }
+  function renderWhenModel(k, cur) {
+    var h = "<thead><tr><th></th>" + DORD.map(function (j) { return "<th>" + ST[j] + "</th>"; }).join("") + "</tr></thead><tbody>";
+    DORD.forEach(function (i) {
+      h += '<tr><td class="rl">' + ST[i] + "</td>" + DORD.map(function (j) { return '<td class="' + bucket(TR[i][j]) + '">' + fmt(TR[i][j] * 100) + "%</td>"; }).join("") + "</tr>";
+    });
+    $("mv-when-tr").innerHTML = h + "</tbody>";
+    if (k < 0) { $("mv-when-evt-title").textContent = "Evidence from the latest event"; $("mv-when-evt").innerHTML = '<p class="small muted">No event yet: the model starts in monitor and review. Press “Next event” above.</p>'; return; }
+    var e = CL[state.ci].events[k], em = EV[e][1], z = em.reduce(function (a, b) { return a + b; }, 0);
+    var top = em.indexOf(Math.max.apply(null, em));
+    $("mv-when-evt-title").textContent = "Evidence from “" + EV[e][0] + "”: how typical it is of each stage";
+    $("mv-when-evt").innerHTML = DORD.map(function (i) { return bar(ST[i], em[i] / z, i === top, "", ""); }).join("") +
+      '<p class="small muted" style="margin:0">Combined with the transitions from the previous stage, this gives the probabilities in the customer example.</p>';
+  }
+  function renderActionModel(cur, line) {
+    var cl = CL[state.ci], P = picks(), c = clientVector(cl, state.ml);
+    var top = c.map(function (v, g) { return [v, g]; }).filter(function (x) { return x[0] > 0; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 2);
+    var showProducts = cur === 2 || cur === 4;
+    var ctx = {
+      stage: ST[cur],
+      customer: { segment: state.ml ? WHO[state.ci].segM[0] : WHO[state.ci].segR, risk_profile: cl.risk, cka: cl.cka ? "passed" : "not done" },
+      top_concerns: top.map(function (x) { return GAPS[x[1]].k + " (" + (x[0] >= .7 ? "High" : x[0] >= .4 ? "Medium" : "Low") + ")"; }),
+      products_to_mention: showProducts ? P.map(function (x) { return x.sku; }) : [],
+      house_view: "Short-duration bonds overweight; equities neutral (synthetic)",
+      tone: TONE[state.ci],
+      must: ["mention only the listed products", "add the standard risk statement", "no return promises"]
+    };
+    $("mv-action-ctx").textContent = JSON.stringify(ctx, null, 2);
+    var checks = [["Mentions only products passed in step 4", true], ["Risk statement added where a product is named", true], ["No return promises or guarantees", true], ["Within quiet hours, consent and push limits", true]];
+    $("mv-action-checks").innerHTML = '<div class="checks">' + checks.map(function (q) { return "<div>" + ICON_OK.replace('viewBox', 'width="16" height="16" viewBox') + "<span>" + q[0] + "</span></div>"; }).join("") + '</div><p class="small" style="margin-top:var(--ds-space-04)"><b>Draft that passed:</b> “' + line + '”</p><p class="small muted" style="margin:0">If any check fails, the draft is regenerated or replaced with a fixed template.</p>';
+  }
+
+  /* ---------- Step 3: offline evaluation on held-out synthetic customers ---------- */
+  function learnRows(rows, key) {
+    var base = new Array(NF).fill(0), L = [];
+    rows.forEach(function (p) { for (var f = 0; f < NF; f++) base[f] += p[key][f]; });
+    base = base.map(function (b) { return b / rows.length; });
+    for (var g = 0; g < NG; g++) {
+      var ws = 0, row = new Array(NF).fill(0);
+      rows.forEach(function (p) { var w = p.c[g]; if (!w) return; ws += w; for (var f = 0; f < NF; f++) row[f] += w * p[key][f]; });
+      L.push(row.map(function (v, f) { return ws ? v / ws - base[f] : 0; }));
+    }
+    return { D: L, base: base };
+  }
+  function dsInterest() {
+    var train = POP.slice(0, 2400), test = POP.slice(2400);
+    var MR = learnRows(train, "yRaw"), MO = learnRows(train, "yOut");
+    var methods = [["Most popular products", 0], ["Expert model (rule-based)", 1], ["Filtering on raw sales", 2], ["Filtering weighted by outcome", 3]];
+    var acc = methods.map(function () { return { hit: 0, prec: 0, push: 0 }; });
+    function norm(a) { var mx = Math.max.apply(null, a) || 1; return a.map(function (v) { return v / mx; }); }
+    function top3(sc) { return sc.map(function (v, f) { return [v, f]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 3).map(function (x) { return x[1]; }); }
+    test.forEach(function (p) {
+      var c = p.c, cs = c.reduce(function (s, v) { return s + v; }, 0) || 1, nc = Math.sqrt(c.reduce(function (s, v) { return s + v * v; }, 0)) || 1;
+      var nn = train.map(function (q) { var d = 0, nq = 0; for (var g = 0; g < NG; g++) { d += c[g] * q.c[g]; nq += q.c[g] * q.c[g]; } return [d / (nc * (Math.sqrt(nq) || 1)), q]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 25);
+      var ss = nn.reduce(function (s, x) { return s + x[0]; }, 0) || 1;
+      function cf(M, key) {
+        var s1 = [], s2 = [];
+        for (var f = 0; f < NF; f++) {
+          var v = 0; for (var g = 0; g < NG; g++) v += c[g] * Math.max(0, M.D[g][f]); s1.push(v / cs);
+          s2.push(Math.max(0, nn.reduce(function (s, x) { return s + x[0] * x[1][key][f]; }, 0) / ss - M.base[f]));
+        }
+        var a = norm(s1), b = norm(s2); return a.map(function (v, f) { return .6 * v + .4 * b[f]; });
+      }
+      var expert = []; for (var f = 0; f < NF; f++) { var v = 0; for (var g = 0; g < NG; g++) v += c[g] * (FIT[g][f] >= .5 ? 1 : 0); expert.push(v + 1e-6 * MR.base[f]); }
+      var lists = [top3(MR.base.slice()), top3(expert), top3(cf(MR, "yRaw")), top3(cf(MO, "yOut"))];
+      lists.forEach(function (t, m) {
+        var good = t.filter(function (f) { return p.good[f]; }).length;
+        acc[m].hit += good > 0 ? 1 : 0; acc[m].prec += good / 3; acc[m].push += t.filter(function (f) { return f === 2 || f === 13; }).length / 3;
+      });
+    });
+    var n = test.length, res = acc.map(function (a) { return { hit: a.hit / n, prec: a.prec / n, push: a.push / n }; });
+    var mx = Math.max.apply(null, res.map(function (r) { return r.hit; }));
+    $("ds-interest-bars").innerHTML = methods.map(function (m, k) { var hl = k === 3; return '<div><div class="bar-label"><span>' + (hl ? "<b>" + m[0] + "</b>" : m[0]) + '</span><span class="bar-val">' + fmt(res[k].hit * 100) + '%</span></div><div class="bar-track"><div class="bar-fill' + (hl ? " hl" : "") + '" style="width:' + res[k].hit / mx * 100 + '%"></div></div></div>'; }).join("");
+    $("ds-interest-table").innerHTML = '<thead><tr><th>Method</th><th class="num">Hit rate, top 3</th><th class="num">Precision, top 3</th><th class="num">Pushed products in top 3</th></tr></thead><tbody>' +
+      methods.map(function (m, k) { return '<tr><td class="lab">' + m[0] + '</td><td class="num">' + fmt(res[k].hit * 100) + '%</td><td class="num">' + fmt(res[k].prec * 100) + '%</td><td class="num">' + fmt(res[k].push * 100) + "%</td></tr>"; }).join("") + "</tbody>";
+  }
+
+  /* ---------- Step 5: evaluation on simulated sessions with known stages ---------- */
+  function dsWhen() {
+    var r = rng(77), conf = [0, 1, 2, 3, 4].map(function () { return [0, 0, 0, 0, 0]; });
+    var ORDER = { 9: 1, 11: 1 }, before = 0, beforeHit = 0, nOpt = 0, nOptHit = 0, nMon = 0, nMonHit = 0, flips = 0, sessions = 2000;
+    function pick(p) { var u = r() * p.reduce(function (a, b) { return a + b; }, 0), c = 0; for (var i = 0; i < p.length; i++) { c += p[i]; if (u <= c) return i; } return p.length - 1; }
+    for (var n = 0; n < sessions; n++) {
+      var s = pick(PI0), a = null, preds = [], evs = [];
+      for (var t = 0; t < 10; t++) {
+        if (t > 0) s = pick(TR[s]);
+        var e = pick(EV.map(function (x) { return x[1][s]; }));
+        var prior = a === null ? PI0.slice() : [0, 1, 2, 3, 4].map(function (j) { var v = 0; for (var i = 0; i < 5; i++) v += a[i] * TR[i][j]; return v; });
+        var post = prior.map(function (v, j) { return v * EV[e][1][j]; }), z = post.reduce(function (x, y) { return x + y; }, 0); a = post.map(function (v) { return v / z; });
+        var pred = a.indexOf(Math.max.apply(null, a));
+        conf[s][pred]++; preds.push(pred); evs.push(e);
+        if (t > 0 && pred !== preds[t - 1]) flips++;
+      }
+      for (t = 1; t < 10; t++) if (ORDER[evs[t]]) { before++; if (preds[t - 1] === 2 || preds[t - 1] === 4) beforeHit++; }
+      for (t = 0; t < 7; t++) {
+        var soon = ORDER[evs[t + 1]] || ORDER[evs[t + 2]] || ORDER[evs[t + 3]] ? 1 : 0;
+        if (preds[t] === 2 || preds[t] === 4) { nOpt++; nOptHit += soon; } else if (preds[t] === 0) { nMon++; nMonHit += soon; }
+      }
+    }
+    var lift = (nOptHit / (nOpt || 1)) / ((nMonHit / (nMon || 1)) || 1e-9);
+    $("ds-when-kpis").innerHTML = '<div><span class="l">Stage just before an order</span><span class="v">' + fmt(beforeHit / (before || 1) * 100) + '%</span><span class="s">Orders where the model already showed Optimize or Transact one event earlier</span></div>' +
+      '<div><span class="l">Next-action lift</span><span class="v">' + fmt(lift, 1) + '×</span><span class="s">Chance of an order within three events when the model says Optimize or Transact, vs Monitor and review</span></div>' +
+      '<div><span class="l">Stability</span><span class="v">' + fmt(flips / sessions, 1) + '</span><span class="s">Stage switches per 10-event session; lower is steadier</span></div>';
+    var h = "<thead><tr><th></th>" + DORD.map(function (j) { return "<th>" + ST[j] + "</th>"; }).join("") + "</tr></thead><tbody>";
+    DORD.forEach(function (i) {
+      var row = conf[i].reduce(function (x, y) { return x + y; }, 0) || 1;
+      h += '<tr><td class="rl">' + ST[i] + "</td>" + DORD.map(function (j) { var v = conf[i][j] / row; return '<td class="' + bucket(v) + '">' + fmt(v * 100) + "%</td>"; }).join("") + "</tr>";
+    });
+    $("ds-when-cm").innerHTML = h + "</tbody>";
+  }
+
+
+  /* ================= Navigation and controls ================= */
+  var PAGES = [["overview", "Approach", ""], ["who", "Who you are", "1"], ["matters", "What matters", "2"], ["interest", "What may interest you", "3"], ["product", "Which product fits", "4"], ["when", "When to engage", "5"], ["action", "Next best action", "6"], ["build", "Building blocks and data", ""], ["world", "World", ""], ["perf", "Model performance", ""]];
+  function stepBtn(p) { return '<button data-go="' + p[0] + '">' + (p[2] ? '<span class="num">' + p[2] + "</span>" : "") + p[1] + "</button>"; }
+  $("stepper").innerHTML = '<div class="srow top">' + PAGES.filter(function (p) { return !p[2]; }).map(stepBtn).join("") + '</div><div class="srow">' + PAGES.filter(function (p) { return p[2]; }).map(stepBtn).join("") + "</div>";
+  function showPage() {
+    var h = (location.hash || "").replace("#", ""), ok = PAGES.some(function (p) { return p[0] === h; });
+    var pg = ok ? h : "overview";
+    PAGES.forEach(function (p) { $("pg-" + p[0]).hidden = p[0] !== pg; });
+    Array.prototype.forEach.call($("stepper").querySelectorAll("button"), function (b) { b.setAttribute("aria-current", String(b.dataset.go === pg)); });
+    var cb = $("stepper").querySelector('[aria-current="true"]'); if (cb && cb.scrollIntoView) cb.scrollIntoView({ block: "nearest", inline: "nearest" });
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-go]"); if (!b) return;
+    if (location.hash === "#" + b.dataset.go) showPage(); else location.hash = b.dataset.go;
+  });
+  window.addEventListener("hashchange", showPage);
+  function renderPickers() {
+    $$(".custpick").forEach(function (el) { el.innerHTML = CL.map(function (c, i) { return '<button class="ds-btn--pill" data-i="' + i + '" aria-pressed="' + (i === state.ci) + '">' + c.k + " · " + c.n.split(",")[0] + "</button>"; }).join(""); });
+    $$("[data-line]").forEach(function (el) { el.innerHTML = custLine(); });
+    $$(".mlChk").forEach(function (el) { el.checked = state.ml; });
+    $$(".outChk").forEach(function (el) { el.checked = state.out; });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".custpick button"); if (!b) return;
+    state.ci = +b.dataset.i; state.step = -1; state.preview = null; stopPlay(); renderAll();
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.classList.contains("mlChk")) { state.ml = e.target.checked; renderAll(); }
+    if (e.target.classList.contains("outChk")) { state.out = e.target.checked; renderAll(); }
+  });
+  /* Links technical terms to reference pages: first mention in each foldable section */
+  var REFS = [
+    [/Gaussian mixture model/i, "https://scikit-learn.org/stable/modules/mixture.html", "gmm"],
+    [/\bk-means\b/i, "https://en.wikipedia.org/wiki/K-means_clustering", "kmeans"],
+    [/\bclustering\b/i, "https://en.wikipedia.org/wiki/Cluster_analysis", "clustering"],
+    [/gradient-boosted (trees|model)/i, "https://en.wikipedia.org/wiki/Gradient_boosting", "gbm"],
+    [/\bmulti-label\b/i, "https://en.wikipedia.org/wiki/Multi-label_classification", "multilabel"],
+    [/weak supervision/i, "https://en.wikipedia.org/wiki/Weak_supervision", "weak"],
+    [/\blanguage model\b/i, "https://en.wikipedia.org/wiki/Large_language_model", "llm"],
+    [/collaborative filtering/i, "https://en.wikipedia.org/wiki/Collaborative_filtering", "cf"],
+    [/\bfactori[sz]ation\b/i, "https://en.wikipedia.org/wiki/Matrix_factorization_(recommender_systems)", "mf"],
+    [/hidden Markov model/i, "https://en.wikipedia.org/wiki/Hidden_Markov_model", "hmm"],
+    [/Baum–Welch/, "https://en.wikipedia.org/wiki/Baum%E2%80%93Welch_algorithm", "bw"],
+    [/\buplift model\b/i, "https://en.wikipedia.org/wiki/Uplift_modelling", "uplift"],
+    [/\bretrieval\b/i, "https://en.wikipedia.org/wiki/Retrieval-augmented_generation", "rag"],
+    [/silhouette score/i, "https://en.wikipedia.org/wiki/Silhouette_(clustering)", "sil"],
+    [/\bprecision\b/i, "https://en.wikipedia.org/wiki/Precision_and_recall", "prec"],
+    [/\brecall\b/i, "https://en.wikipedia.org/wiki/Precision_and_recall", "rec"],
+    [/calibration error/i, "https://scikit-learn.org/stable/modules/calibration.html", "cal"],
+    [/A\/B test/i, "https://en.wikipedia.org/wiki/A/B_testing", "ab"]
+  ];
+  function linkify() {
+    Array.prototype.forEach.call(document.querySelectorAll("section.page details.fold, #pg-overview, #pg-build"), function (sec) {
+      REFS.forEach(function (ref) {
+        if (sec.querySelector('a.ref[data-t="' + ref[2] + '"]')) return;
+        var walker = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+          var p = n.parentElement;
+          if (!p || p.closest("a, button, summary, script, style, .code, .tag, .bar-label, h2")) return NodeFilter.FILTER_REJECT;
+          return ref[0].test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        } });
+        var n = walker.nextNode(); if (!n) return;
+        var m = n.nodeValue.match(ref[0]), hit = n.splitText(m.index); hit.splitText(m[0].length);
+        var a = document.createElement("a");
+        a.className = "ref"; a.href = ref[1]; a.target = "_blank"; a.rel = "noopener"; a.dataset.t = ref[2];
+        a.title = "Reference: opens in a new tab"; a.textContent = hit.nodeValue;
+        hit.parentNode.replaceChild(a, hit);
+      });
+    });
+  }
+  /* ================= World and model performance: from the full synthetic world run ================= */
+  var RUN = (function () { try { var d = JSON.parse(document.getElementById("run-data").textContent); return d && d.meta ? d : null; } catch (e) { return null; } })();
+  function rNames(list) { var m = {}; (list || []).forEach(function (x) { m[x.id] = x.name; }); return m; }
+  function rPct(v, d) { return (v * 100).toFixed(d || 0) + "%"; }
+  function rEsc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function rBar(label, v, hl, val, mx) { return '<div><div class="bar-label"><span>' + (hl ? "<b>" + label + "</b>" : label) + '</span><span class="bar-val">' + val + '</span></div><div class="bar-track"><div class="bar-fill' + (hl ? " hl" : "") + '" style="width:' + Math.max(0, Math.min(1, v / (mx || 1))) * 100 + '%"></div></div></div>'; }
+  function rBars(obj, names, sort) {
+    var keys = Object.keys(obj || {}); if (!keys.length) return '<p class="small muted">Not in this run.</p>';
+    if (sort) keys.sort(function (a, b) { return obj[b] - obj[a]; });
+    var mx = Math.max.apply(null, keys.map(function (k) { return obj[k]; })), top = keys.reduce(function (a, k) { return obj[k] > obj[a] ? k : a; }, keys[0]);
+    return '<div class="bars">' + keys.map(function (k) { return rBar(names[k] || k, obj[k], k === top, rPct(obj[k]), mx); }).join("") + "</div>";
+  }
+  function rKpis(items, cls) { return '<div class="kpis ' + (cls || "k4") + '">' + items.map(function (k) { return '<div><span class="l">' + k[0] + '</span><span class="v">' + k[1] + '</span><span class="s">' + (k[2] || "") + "</span></div>"; }).join("") + "</div>"; }
+  function rNote() {
+    var m = RUN.meta, base = " Results come from the full synthetic world of " + m.counts.customers.toLocaleString("en-US") + " customers, not from the in-browser examples on the step pages.";
+    return m.run_id === "sample"
+      ? '<p class="read"><b>Sample numbers.</b> These two tabs show placeholder results until the synthetic world run from the repo is loaded.' + base + "</p>"
+      : '<p class="small muted">Run ' + rEsc(m.run_id) + " · seed " + m.seed + " · " + rEsc(m.generated_at) + "." + base + "</p>";
+  }
+  function renderRunTabs() {
+    var pagerW = '<div class="pager"><button class="ds-btn ds-btn--white" data-go="build">Back</button><button class="ds-btn ds-btn--red" data-go="perf">Next: model performance</button></div>';
+    var pagerP = '<div class="pager"><button class="ds-btn ds-btn--white" data-go="world">Back</button><button class="ds-btn ds-btn--white" data-go="overview">Back to overall approach</button></div>';
+    if (!RUN) {
+      var none = '<p class="read">No run data is embedded in this page yet.</p>';
+      $("pg-world").innerHTML = '<div class="page-head"><p class="eyebrow">Synthetic world</p><h2><span class="topic">World:</span> not loaded</h2></div>' + none + pagerW;
+      $("pg-perf").innerHTML = '<div class="page-head"><p class="eyebrow">Model performance</p><h2><span class="topic">Model performance:</span> not loaded</h2></div>' + none + pagerP;
+      return;
+    }
+    var T = RUN.taxonomy, W = RUN.world, E = RUN.evaluation, c = RUN.meta.counts;
+    var SEG = rNames(T.segments), K = rNames(T.concerns), S = rNames(T.stages), L2N = rNames(T.l2);
+    /* World */
+    var tk = Object.keys(W.l2_takeup || {}).sort(function (a, b) { return W.l2_takeup[b].raw - W.l2_takeup[a].raw; });
+    var mx = Math.max.apply(null, tk.map(function (k) { return W.l2_takeup[k].raw; }).concat([0.0001]));
+    var take = '<div class="legend" style="margin-top:0"><span><span class="sw" style="background:var(--ds-chart-gray-100)"></span>Taken up</span><span><span class="sw" style="background:var(--ds-color-company-red)"></span>Taken up and resolved the concern</span></div><div class="bars">' +
+      tk.map(function (k) { var x = W.l2_takeup[k]; return '<div><div class="bar-label"><span>' + (L2N[k] || k) + '</span><span class="bar-val">' + rPct(x.raw) + " · " + rPct(x.resolved) + '</span></div><div class="pair"><div class="bar-track"><div class="bar-fill" style="width:' + x.raw / mx * 100 + '%"></div></div><div class="bar-track"><div class="bar-fill hl" style="width:' + x.resolved / mx * 100 + '%"></div></div></div></div>'; }).join("") + "</div>";
+    $("pg-world").innerHTML = '<div class="page-head"><p class="eyebrow">Synthetic world</p><h2><span class="topic">World:</span> who is in the synthetic world, what they hold and do, and where they are in the journey</h2></div>' + rNote() +
+      rKpis([["Customers", c.customers.toLocaleString("en-US"), "Synthetic, with planted effects"], ["Products", c.l1 + " · " + c.l2 + " · " + c.l3, "L1 asset classes · L2 products · L3 products"], ["App events", c.app_events.toLocaleString("en-US"), "Input to the stage model"], ["Decisions logged", c.decisions.toLocaleString("en-US"), "With tracking IDs, exploration and a holdout"]]) +
+      '<div class="g g2 block"><div class="panel"><h4>Behavioral segments (simulation truth)</h4>' + rBars(W.segment_share, SEG) + '</div><div class="panel"><h4>Share of customers with each concern at Medium or above</h4>' + rBars(W.concern_prevalence, K, true) + "</div></div>" +
+      '<div class="g g-64 block"><div class="panel"><h4>L2 take-up over three years: taken up vs resolved the concern</h4>' + take + '</div><div class="panel"><h4>Where customers are in the journey today</h4>' + rBars(W.stage_occupancy, S) + "</div></div>" + pagerW;
+    /* Model performance */
+    var tg = E.targets || {};
+    var rows = [["1 Who you are", E.who.model, [["Silhouette score", E.who.silhouette.toFixed(2), "who.silhouette"], ["Month-on-month stability", rPct(E.who.stability), "who.stability"], ["Smallest segment", rPct(E.who.smallest_share), "who.smallest_share"], ["Agreement with true segments (simulation only)", E.who.ari_vs_truth.toFixed(2), null]]],
+      ["2 What matters to you", E.matters.model, [["Calibration error", rPct(E.matters.calibration_error), "matters.calibration_error"], ["Coverage", rPct(E.matters.coverage), "matters.coverage"], ["Precision, lowest goal", rPct(Math.min.apply(null, E.matters.per_goal.map(function (g) { return g.precision; }))), null]]],
+      ["3 What may interest you", E.interest.model, E.interest.methods.map(function (m) { return [m.name + ": hit rate in top 3", rPct(m.hit_at_3), null]; })],
+      ["4 Which product fits", E.product.model, [["Suitability breaches", String(E.product.breaches), "product.breaches"], ["Decisions replayed identically", rPct(E.product.replay_identical), "product.replay_identical"], ["Preference top-1 vs most popular", rPct(E.product.pref_top1) + " vs " + rPct(E.product.pref_top1_popular), null]]],
+      ["5 When to engage", E.when.model, [["Stage just before an order", rPct(E.when.stage_before_order), null], ["Next-action lift", E.when.next_action_lift.toFixed(1) + "×", null], ["Stage switches per session", E.when.switches_per_session.toFixed(1), null]]],
+      ["6 Next best action", E.action.model, [["Trigger-to-message delay, p95", E.action.trigger_to_message_p95_min + " min", "action.trigger_to_message_p95_min"], ["Reply delay, p95", E.action.reply_p95_s + " s", "action.reply_p95_s"], ["Grounded in house views", rPct(E.action.grounded, 1), "action.grounded"], ["Compliance review pass", rPct(E.action.compliance), "action.compliance"], ["Push uplift vs control", "+" + E.action.push_uplift_pts + " pts", null], ["Push opt-out, monthly", rPct(E.action.opt_out_monthly, 1), "action.opt_out_monthly"]]]];
+    var table = '<div class="scroll-x"><table class="ds-table"><thead><tr><th>Step</th><th>Model in this run</th><th>Check</th><th class="num">Result</th><th>Target</th></tr></thead><tbody>' +
+      rows.map(function (r) { return r[2].map(function (x, i) { return "<tr>" + (i === 0 ? '<td class="lab" rowspan="' + r[2].length + '">' + r[0] + '</td><td rowspan="' + r[2].length + '">' + rEsc(r[1]) + "</td>" : "") + "<td>" + x[0] + '</td><td class="num"><b>' + x[1] + "</b></td><td>" + (x[2] && tg[x[2]] ? rEsc(tg[x[2]]) : "") + "</td></tr>"; }).join(""); }).join("") + "</tbody></table></div>";
+    var ms = E.interest.methods, mmx = Math.max.apply(null, ms.map(function (m) { return m.hit_at_3; }));
+    var methods = '<div class="bars">' + ms.map(function (m, i) { return rBar(m.name, m.hit_at_3, i === ms.length - 1, rPct(m.hit_at_3), mmx); }).join("") + "</div>";
+    var st = { recovered: ["Recovered", "st-ok"], partial: ["Partly", "st-part"], missed: ["Missed", "st-miss"] };
+    var pvr = '<div class="scroll-x"><table class="ds-table"><thead><tr><th>Planted effect</th><th>What we planted</th><th>What the models recovered</th><th>Status</th></tr></thead><tbody>' +
+      (E.planted_vs_recovered || []).map(function (r) { var s = st[r.status] || [r.status, ""]; return '<tr><td class="lab">' + rEsc(r.effect) + "</td><td>" + rEsc(r.planted) + "</td><td>" + rEsc(r.recovered) + '</td><td><span class="tag ' + s[1] + '">' + s[0] + "</span></td></tr>"; }).join("") + "</tbody></table></div>";
+    var nRec = (E.planted_vs_recovered || []).filter(function (r) { return r.status === "recovered"; }).length;
+    $("pg-perf").innerHTML = '<div class="page-head"><p class="eyebrow">Model performance</p><h2><span class="topic">Model performance:</span> every step’s model checked against its target, and the planted effects it recovered</h2></div>' + rNote() +
+      rKpis([["Planted effects recovered", nRec + " of " + (E.planted_vs_recovered || []).length, "Full or partial recovery counted separately below"], ["Matching: hit rate in top 3", rPct(ms[ms.length - 1].hit_at_3), "Vs " + rPct(ms[1] ? ms[1].hit_at_3 : 0) + " for the expert model"], ["Stage just before an order", rPct(E.when.stage_before_order), "Label-free check of the stage model"], ["Suitability breaches", String(E.product.breaches), "Target zero"]]) +
+      '<div class="block"><h3>Checks by step</h3>' + table + "</div>" +
+      '<div class="g g-46 block"><div class="panel"><h4>Step 3: hit rate in the top three, held-out customers</h4>' + methods + '</div><div class="panel"><h4>Why outcome weighting matters</h4><p class="small" style="margin:0">Filtering on raw sales puts pushed products in the top three for ' + rPct(ms[2] ? ms[2].pushed_share : 0) + " of customers; weighting by resolved concerns cuts that to " + rPct(ms[ms.length - 1].pushed_share) + ".</p></div></div>" +
+      '<div class="block"><h3>Planted vs recovered</h3>' + pvr + "</div>" + pagerP;
+  }
+
+  function renderAll() { renderPickers(); renderWho(); renderWhoModel(); renderMatters(); renderMattersModel(); renderInterest(); renderProduct(); renderProductModel(); renderWhen(); renderAction(); linkify(); }
+  dsInterest(); dsWhen();
+  renderRunTabs();
+  renderAll();
+  showPage();
+})();
+</script>
+</body>
+</html>

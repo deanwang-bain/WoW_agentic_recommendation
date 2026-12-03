@@ -1,0 +1,2250 @@
+{
+ "meta": {
+  "run_id": "sample",
+  "seed": 20261203,
+  "generated_at": "2026-12-03",
+  "illustrative": true,
+  "note": "Sample data so the template renders before the pipeline runs. Replace with exports/dashboard_data.json.",
+  "counts": {
+   "customers": 20000,
+   "l1": 9,
+   "l2": 19,
+   "l3": 24,
+   "app_events": 1840000,
+   "decisions": 312000
+  }
+ },
+ "taxonomy": {
+  "goals": [
+   {
+    "id": "wealth_accumulation",
+    "name": "Wealth accumulation",
+    "category": "Investment"
+   },
+   {
+    "id": "regular_income",
+    "name": "Regular income",
+    "category": "Investment"
+   },
+   {
+    "id": "capital_preservation",
+    "name": "Capital preservation",
+    "category": "Investment"
+   },
+   {
+    "id": "retirement",
+    "name": "Retirement",
+    "category": "Investment"
+   },
+   {
+    "id": "education_milestones",
+    "name": "Education and milestones",
+    "category": "Investment"
+   },
+   {
+    "id": "life_protection",
+    "name": "Life and mortgage protection",
+    "category": "Protection"
+   },
+   {
+    "id": "legacy",
+    "name": "Legacy",
+    "category": "Legacy"
+   }
+  ],
+  "concerns": [
+   {
+    "id": "idle_cash",
+    "name": "Too much idle cash",
+    "goal": "wealth_accumulation"
+   },
+   {
+    "id": "concentration",
+    "name": "Too concentrated",
+    "goal": "capital_preservation"
+   },
+   {
+    "id": "risk_above_profile",
+    "name": "More risk than intended",
+    "goal": "capital_preservation"
+   },
+   {
+    "id": "income_shortfall",
+    "name": "Not enough income",
+    "goal": "regular_income"
+   },
+   {
+    "id": "maturity_coming",
+    "name": "Large maturity coming up",
+    "goal": "regular_income"
+   },
+   {
+    "id": "retirement_short",
+    "name": "Retirement may be underfunded",
+    "goal": "retirement"
+   },
+   {
+    "id": "protection_short",
+    "name": "Family under-protected",
+    "goal": "life_protection"
+   },
+   {
+    "id": "currency_mismatch",
+    "name": "Future costs in another currency",
+    "goal": "education_milestones"
+   },
+   {
+    "id": "legacy_unplanned",
+    "name": "No plan to pass on wealth",
+    "goal": "legacy"
+   },
+   {
+    "id": "spread_across_banks",
+    "name": "Wealth spread across banks",
+    "goal": "wealth_accumulation"
+   }
+  ],
+  "stages": [
+   {
+    "id": "monitor_review",
+    "name": "Monitor and review"
+   },
+   {
+    "id": "plan",
+    "name": "Plan"
+   },
+   {
+    "id": "understand",
+    "name": "Understand"
+   },
+   {
+    "id": "optimize",
+    "name": "Optimize"
+   },
+   {
+    "id": "transact",
+    "name": "Transact"
+   }
+  ],
+  "segments": [
+   {
+    "id": "accumulator",
+    "name": "Self-directed accumulator"
+   },
+   {
+    "id": "delegator",
+    "name": "Income-seeking delegator"
+   },
+   {
+    "id": "planner",
+    "name": "Planner who checks before acting"
+   },
+   {
+    "id": "preserver",
+    "name": "Legacy-focused preserver"
+   },
+   {
+    "id": "trader",
+    "name": "Active self-directed trader"
+   }
+  ],
+  "l1": [
+   {
+    "id": "deposits",
+    "name": "Deposits"
+   },
+   {
+    "id": "fx",
+    "name": "FX"
+   },
+   {
+    "id": "metals",
+    "name": "Metals"
+   },
+   {
+    "id": "bonds",
+    "name": "Bonds"
+   },
+   {
+    "id": "equities",
+    "name": "Equities"
+   },
+   {
+    "id": "multi_asset",
+    "name": "Multi-asset"
+   },
+   {
+    "id": "structured",
+    "name": "Structured"
+   },
+   {
+    "id": "insurance",
+    "name": "Insurance"
+   },
+   {
+    "id": "services",
+    "name": "Planning services"
+   }
+  ],
+  "l2": [
+   {
+    "id": "fd_ladder",
+    "name": "Fixed deposit ladder",
+    "l1": "deposits"
+   },
+   {
+    "id": "mca",
+    "name": "Multi-currency account",
+    "l1": "fx"
+   },
+   {
+    "id": "dci",
+    "name": "Dual-currency investment",
+    "l1": "fx"
+   },
+   {
+    "id": "gold_account",
+    "name": "Gold savings account",
+    "l1": "metals"
+   },
+   {
+    "id": "gold_etf",
+    "name": "Gold ETF",
+    "l1": "metals"
+   },
+   {
+    "id": "sd_bond_fund",
+    "name": "Short-duration bond fund",
+    "l1": "bonds"
+   },
+   {
+    "id": "bond_ladder",
+    "name": "Bond ladder",
+    "l1": "bonds"
+   },
+   {
+    "id": "single_bonds",
+    "name": "Single bonds",
+    "l1": "bonds"
+   },
+   {
+    "id": "global_eq_fund",
+    "name": "Global quality equity fund",
+    "l1": "equities"
+   },
+   {
+    "id": "asia_income_eq",
+    "name": "Asia income equity fund",
+    "l1": "equities"
+   },
+   {
+    "id": "income_multi",
+    "name": "Income multi-asset fund",
+    "l1": "multi_asset"
+   },
+   {
+    "id": "balanced_fund",
+    "name": "Balanced fund",
+    "l1": "multi_asset"
+   },
+   {
+    "id": "cp_note",
+    "name": "Capital-protected note",
+    "l1": "structured"
+   },
+   {
+    "id": "autocall_note",
+    "name": "Autocallable note",
+    "l1": "structured"
+   },
+   {
+    "id": "term_life",
+    "name": "Term life cover",
+    "l1": "insurance"
+   },
+   {
+    "id": "retirement_plan",
+    "name": "Retirement income plan",
+    "l1": "insurance"
+   },
+   {
+    "id": "whole_life_legacy",
+    "name": "Whole life with legacy rider",
+    "l1": "insurance"
+   },
+   {
+    "id": "estate_referral",
+    "name": "Estate planning referral",
+    "l1": "services"
+   },
+   {
+    "id": "consolidation",
+    "name": "Account consolidation",
+    "l1": "services"
+   }
+  ],
+  "l3": [
+   {
+    "id": "fd_sgd_3612",
+    "name": "SGD 3-6-12 month ladder",
+    "l2": "fd_ladder"
+   },
+   {
+    "id": "mca_gbp",
+    "name": "GBP account",
+    "l2": "mca"
+   },
+   {
+    "id": "sdb_sgd",
+    "name": "SGD short-duration bond fund",
+    "l2": "sd_bond_fund"
+   },
+   {
+    "id": "bl_sgd_govt",
+    "name": "SGD government bond ladder, 2–5 years",
+    "l2": "bond_ladder"
+   },
+   {
+    "id": "geq_quality",
+    "name": "Global quality equity fund",
+    "l2": "global_eq_fund"
+   },
+   {
+    "id": "glb_income",
+    "name": "Global income fund",
+    "l2": "income_multi"
+   },
+   {
+    "id": "glb_balanced",
+    "name": "Global balanced fund",
+    "l2": "balanced_fund"
+   },
+   {
+    "id": "tl_20y",
+    "name": "Term life, 20 years",
+    "l2": "term_life"
+   },
+   {
+    "id": "rip_65",
+    "name": "Retirement income plan, payouts from 65",
+    "l2": "retirement_plan"
+   },
+   {
+    "id": "cpn_2y_glb",
+    "name": "2-year capital-protected note on global equities",
+    "l2": "cp_note"
+   }
+  ],
+  "events": [
+   {
+    "id": "open_overview",
+    "name": "Opened portfolio overview"
+   },
+   {
+    "id": "open_alert",
+    "name": "Opened a market or maturity alert"
+   },
+   {
+    "id": "ask_why_moved",
+    "name": "Asked why a holding moved"
+   },
+   {
+    "id": "view_exposure",
+    "name": "Viewed exposure breakdown"
+   },
+   {
+    "id": "read_house_view",
+    "name": "Read house view or research"
+   },
+   {
+    "id": "ask_cash",
+    "name": "Asked what to do with cash"
+   },
+   {
+    "id": "compare_products",
+    "name": "Compared products"
+   },
+   {
+    "id": "use_goal_planner",
+    "name": "Used the goal planner"
+   },
+   {
+    "id": "ask_education_ret",
+    "name": "Asked about education or retirement funding"
+   },
+   {
+    "id": "open_order_ticket",
+    "name": "Opened an order ticket"
+   },
+   {
+    "id": "request_rm",
+    "name": "Requested an RM call"
+   },
+   {
+    "id": "submit_order",
+    "name": "Submitted an order or e-signed"
+   },
+   {
+    "id": "idle_7d",
+    "name": "No activity for 7 days"
+   }
+  ]
+ },
+ "world": {
+  "segment_share": {
+   "accumulator": 0.25,
+   "delegator": 0.2,
+   "planner": 0.2,
+   "preserver": 0.15,
+   "trader": 0.2
+  },
+  "concern_prevalence": {
+   "idle_cash": 0.38,
+   "concentration": 0.31,
+   "risk_above_profile": 0.19,
+   "income_shortfall": 0.27,
+   "maturity_coming": 0.18,
+   "retirement_short": 0.33,
+   "protection_short": 0.36,
+   "currency_mismatch": 0.14,
+   "legacy_unplanned": 0.12,
+   "spread_across_banks": 0.21
+  },
+  "l2_takeup": {
+   "term_life": {
+    "raw": 0.12,
+    "resolved": 0.09
+   },
+   "sd_bond_fund": {
+    "raw": 0.15,
+    "resolved": 0.1
+   },
+   "bond_ladder": {
+    "raw": 0.09,
+    "resolved": 0.07
+   },
+   "income_multi": {
+    "raw": 0.11,
+    "resolved": 0.07
+   },
+   "mca": {
+    "raw": 0.06,
+    "resolved": 0.05
+   },
+   "dci": {
+    "raw": 0.1,
+    "resolved": 0.02
+   },
+   "autocall_note": {
+    "raw": 0.08,
+    "resolved": 0.01
+   },
+   "balanced_fund": {
+    "raw": 0.09,
+    "resolved": 0.06
+   },
+   "retirement_plan": {
+    "raw": 0.07,
+    "resolved": 0.06
+   },
+   "consolidation": {
+    "raw": 0.04,
+    "resolved": 0.04
+   }
+  },
+  "stage_occupancy": {
+   "monitor_review": 0.62,
+   "plan": 0.09,
+   "understand": 0.13,
+   "optimize": 0.11,
+   "transact": 0.05
+  }
+ },
+ "customers": [
+  {
+   "id": "C-10482",
+   "label": "Accumulator, 34",
+   "summary": "Tech professional, new parent; salary credits growing, large cash balance, employer stock held. Risk profile 4; CKA not done; investable cash S$180,000.",
+   "profile": {
+    "demographics": [
+     [
+      "Age",
+      "34",
+      "rule",
+      null
+     ],
+     [
+      "Life stage",
+      "Married, one child under 2",
+      "rule",
+      null
+     ],
+     [
+      "Residence",
+      "Singapore",
+      "rule",
+      null
+     ]
+    ],
+    "relationship": [
+     [
+      "Tier and tenure",
+      "Premier, 6 years",
+      "rule",
+      null
+     ],
+     [
+      "Products held",
+      "Salary account, credit card, unit trusts, shares",
+      "rule",
+      null
+     ],
+     [
+      "RM coverage",
+      "Premier team",
+      "rule",
+      null
+     ]
+    ],
+    "behaviors": [
+     [
+      "Lifestyle and values",
+      "High spend on travel and dining",
+      "ml",
+      0.76
+     ],
+     [
+      "Family values",
+      "New parent: childcare and baby spending",
+      "ml",
+      0.82
+     ],
+     [
+      "Risk tolerance",
+      "Risk profile 4, growth",
+      "rule",
+      null
+     ],
+     [
+      "Financial literacy",
+      "Trades funds online; reads research",
+      "ml",
+      0.7
+     ],
+     [
+      "Tech savviness",
+      "Uses the app daily",
+      "rule",
+      null
+     ]
+    ]
+   },
+   "segment": {
+    "rule": "Premier · young family",
+    "ai": "accumulator",
+    "ai_conf": 0.81,
+    "membership": {
+     "accumulator": 0.81,
+     "delegator": 0.03,
+     "planner": 0.09,
+     "preserver": 0.02,
+     "trader": 0.05
+    },
+    "features": [
+     [
+      "Self-initiated share of trades",
+      "78%",
+      "72%"
+     ],
+     [
+      "Trades per month",
+      "6",
+      "5"
+     ],
+     [
+      "App sessions per week",
+      "9",
+      "7"
+     ],
+     [
+      "RM contacts per month",
+      "0.3",
+      "0.5"
+     ],
+     [
+      "Spend on family and education",
+      "21%",
+      "12%"
+     ]
+    ]
+   },
+   "goals": [
+    {
+     "goal": "wealth_accumulation",
+     "value": 0.9,
+     "source": "stated",
+     "conf": null,
+     "evidence": "Fact-find, 2025"
+    },
+    {
+     "goal": "life_protection",
+     "value": 0.6,
+     "source": "ml",
+     "conf": 0.78,
+     "evidence": "Newborn-related spending; asked about cover"
+    },
+    {
+     "goal": "retirement",
+     "value": 0.3,
+     "source": "ml",
+     "conf": 0.64,
+     "evidence": "Age and income band"
+    }
+   ],
+   "concerns": [
+    {
+     "concern": "idle_cash",
+     "value": 0.7,
+     "source": "rule",
+     "conf": null,
+     "evidence": "Cash 34% of portfolio vs 10% plan"
+    },
+    {
+     "concern": "concentration",
+     "value": 0.6,
+     "source": "rule",
+     "conf": null,
+     "evidence": "Employer and US tech stock 38% of portfolio"
+    },
+    {
+     "concern": "protection_short",
+     "value": 0.6,
+     "source": "ml",
+     "conf": 0.8,
+     "evidence": "No life cover on file; dependants inferred from spending"
+    },
+    {
+     "concern": "retirement_short",
+     "value": 0.25,
+     "source": "ml",
+     "conf": 0.75,
+     "evidence": "Projection at current savings rate"
+    }
+   ],
+   "explanation": {
+    "item": "Goal: life and mortgage protection",
+    "base": 0.15,
+    "signals": [
+     [
+      "Childcare and baby spending started 14 months ago",
+      0.31
+     ],
+     [
+      "No life policy on file",
+      0.2
+     ],
+     [
+      "Asked the avatar about insurance",
+      0.08
+     ],
+     [
+      "Salary credits up 18% year on year",
+      0.04
+     ]
+    ]
+   },
+   "matching": [
+    {
+     "l2": "term_life",
+     "score": 1.0,
+     "parts": {
+      "affinity": 0.55,
+      "people_like_you": 0.35,
+      "combination": 0.1
+     },
+     "expert": true,
+     "outcome": "pick",
+     "pick": 1,
+     "l3": "tl_20y",
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "sd_bond_fund",
+     "score": 0.85,
+     "parts": {
+      "affinity": 0.45,
+      "people_like_you": 0.25,
+      "combination": 0.15
+     },
+     "expert": true,
+     "outcome": "pick",
+     "pick": 2,
+     "l3": "sdb_sgd",
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "global_eq_fund",
+     "score": 0.78,
+     "parts": {
+      "affinity": 0.4,
+      "people_like_you": 0.18,
+      "combination": 0.2
+     },
+     "expert": false,
+     "outcome": "pick",
+     "pick": 3,
+     "l3": "geq_quality",
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "balanced_fund",
+     "score": 0.78,
+     "parts": {
+      "affinity": 0.45,
+      "people_like_you": 0.3,
+      "combination": 0.03
+     },
+     "expert": true,
+     "outcome": "held",
+     "pick": null,
+     "l3": null,
+     "reason": "Same L1 as a higher pick, for diversity"
+    },
+    {
+     "l2": "fd_ladder",
+     "score": 0.45,
+     "parts": {
+      "affinity": 0.25,
+      "people_like_you": 0.15,
+      "combination": 0.05
+     },
+     "expert": false,
+     "outcome": "pass",
+     "pick": null,
+     "l3": null,
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "cp_note",
+     "score": 0.37,
+     "parts": {
+      "affinity": 0.2,
+      "people_like_you": 0.1,
+      "combination": 0.07
+     },
+     "expert": false,
+     "outcome": "route",
+     "pick": null,
+     "l3": null,
+     "reason": "Needs CKA: route to the RM"
+    }
+   ],
+   "preference": {
+    "Funds": 0.34,
+    "ETFs": 0.28,
+    "Bonds": 0.08,
+    "Deposits": 0.05,
+    "Structured notes": 0.07,
+    "Insurance": 0.18
+   },
+   "events": [
+    {
+     "event": "open_overview",
+     "posterior": {
+      "monitor_review": 0.94,
+      "plan": 0.01,
+      "understand": 0.03,
+      "optimize": 0.01,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "open_alert",
+     "posterior": {
+      "monitor_review": 0.86,
+      "plan": 0.01,
+      "understand": 0.09,
+      "optimize": 0.03,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "ask_why_moved",
+     "posterior": {
+      "monitor_review": 0.31,
+      "plan": 0.01,
+      "understand": 0.62,
+      "optimize": 0.05,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "view_exposure",
+     "posterior": {
+      "monitor_review": 0.2,
+      "plan": 0.02,
+      "understand": 0.63,
+      "optimize": 0.14,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "ask_cash",
+     "posterior": {
+      "monitor_review": 0.08,
+      "plan": 0.03,
+      "understand": 0.25,
+      "optimize": 0.62,
+      "transact": 0.02
+     }
+    },
+    {
+     "event": "compare_products",
+     "posterior": {
+      "monitor_review": 0.05,
+      "plan": 0.02,
+      "understand": 0.09,
+      "optimize": 0.78,
+      "transact": 0.06
+     }
+    },
+    {
+     "event": "open_order_ticket",
+     "posterior": {
+      "monitor_review": 0.03,
+      "plan": 0.01,
+      "understand": 0.02,
+      "optimize": 0.33,
+      "transact": 0.61
+     }
+    },
+    {
+     "event": "submit_order",
+     "posterior": {
+      "monitor_review": 0.04,
+      "plan": 0.01,
+      "understand": 0.01,
+      "optimize": 0.06,
+      "transact": 0.88
+     }
+    },
+    {
+     "event": "idle_7d",
+     "posterior": {
+      "monitor_review": 0.71,
+      "plan": 0.04,
+      "understand": 0.03,
+      "optimize": 0.07,
+      "transact": 0.15
+     }
+    }
+   ],
+   "stage_now": "optimize",
+   "nba": {
+    "stage": "optimize",
+    "action": "Show ideas that fit",
+    "message": "Three ideas fit your situation: Term life, 20 years; SGD short-duration bond fund; Global quality equity fund. Want to compare them?",
+    "then": "L3 products are shown with reasons; the RM gets a brief for complex ones.",
+    "context": {
+     "stage": "Optimize",
+     "customer": {
+      "segment": "Self-directed accumulator",
+      "risk_profile": 4,
+      "cka": "not done"
+     },
+     "top_concerns": [
+      "Too much idle cash (High)",
+      "Too concentrated (Medium)"
+     ],
+     "products_to_mention": [
+      "Term life, 20 years",
+      "SGD short-duration bond fund",
+      "Global quality equity fund"
+     ],
+     "tone": "Direct, data first",
+     "must": [
+      "mention only the listed products",
+      "add the standard risk statement",
+      "no return promises"
+     ]
+    }
+   },
+   "truth": {
+    "segment": "accumulator",
+    "concerns": {
+     "idle_cash": 0.68,
+     "concentration": 0.57,
+     "protection_short": 0.63,
+     "retirement_short": 0.22
+    },
+    "stages": [
+     "monitor_review",
+     "monitor_review",
+     "understand",
+     "understand",
+     "optimize",
+     "optimize",
+     "transact",
+     "transact",
+     "monitor_review"
+    ]
+   }
+  },
+  {
+   "id": "C-20917",
+   "label": "Pre-retiree, 58",
+   "summary": "Business owner retiring in 5 years; large deposits maturing; wants income. Risk profile 2; CKA not done; investable cash S$820,000.",
+   "profile": {
+    "demographics": [
+     [
+      "Age",
+      "58",
+      "rule",
+      null
+     ],
+     [
+      "Life stage",
+      "Married, two adult children",
+      "rule",
+      null
+     ],
+     [
+      "Residence",
+      "Singapore",
+      "rule",
+      null
+     ]
+    ],
+    "relationship": [
+     [
+      "Tier and tenure",
+      "Premier Private Client, 14 years",
+      "rule",
+      null
+     ],
+     [
+      "Products held",
+      "Business account, fixed deposits, bonds",
+      "rule",
+      null
+     ],
+     [
+      "RM coverage",
+      "Dedicated RM",
+      "rule",
+      null
+     ]
+    ],
+    "behaviors": [
+     [
+      "Lifestyle and values",
+      "Moderate spend; business travel",
+      "ml",
+      0.68
+     ],
+     [
+      "Family values",
+      "Supports adult children",
+      "ml",
+      0.72
+     ],
+     [
+      "Risk tolerance",
+      "Risk profile 2, conservative",
+      "rule",
+      null
+     ],
+     [
+      "Financial literacy",
+      "Prefers RM explanations",
+      "ml",
+      0.75
+     ],
+     [
+      "Tech savviness",
+      "Uses the app weekly",
+      "rule",
+      null
+     ]
+    ]
+   },
+   "segment": {
+    "rule": "Premier Private Client · pre-retirement",
+    "ai": "delegator",
+    "ai_conf": 0.84,
+    "membership": {
+     "accumulator": 0.04,
+     "delegator": 0.84,
+     "planner": 0.07,
+     "preserver": 0.04,
+     "trader": 0.01
+    },
+    "features": [
+     [
+      "Self-initiated share of trades",
+      "15%",
+      "20%"
+     ],
+     [
+      "Trades per month",
+      "1",
+      "1"
+     ],
+     [
+      "App sessions per week",
+      "2",
+      "3"
+     ],
+     [
+      "RM contacts per month",
+      "2.5",
+      "2.0"
+     ],
+     [
+      "Spend on family and education",
+      "6%",
+      "8%"
+     ]
+    ]
+   },
+   "goals": [
+    {
+     "goal": "retirement",
+     "value": 0.9,
+     "source": "stated",
+     "conf": null,
+     "evidence": "Fact-find, 2024"
+    },
+    {
+     "goal": "regular_income",
+     "value": 0.8,
+     "source": "stated",
+     "conf": null,
+     "evidence": "Fact-find, 2024"
+    },
+    {
+     "goal": "capital_preservation",
+     "value": 0.6,
+     "source": "ml",
+     "conf": 0.81,
+     "evidence": "Risk profile and product history"
+    }
+   ],
+   "concerns": [
+    {
+     "concern": "maturity_coming",
+     "value": 0.75,
+     "source": "rule",
+     "conf": null,
+     "evidence": "S$800k of deposits maturing in 6 months"
+    },
+    {
+     "concern": "income_shortfall",
+     "value": 0.55,
+     "source": "ml",
+     "conf": 0.72,
+     "evidence": "Portfolio yield 2.1% vs 3.5% stated need"
+    },
+    {
+     "concern": "retirement_short",
+     "value": 0.6,
+     "source": "ml",
+     "conf": 0.8,
+     "evidence": "Projection: 74% of target retirement income"
+    },
+    {
+     "concern": "risk_above_profile",
+     "value": 0.2,
+     "source": "rule",
+     "conf": null,
+     "evidence": "Two holdings above risk profile"
+    }
+   ],
+   "explanation": {
+    "item": "Concern: retirement may be underfunded",
+    "base": 0.2,
+    "signals": [
+     [
+      "Projected income at 65 is 74% of target",
+      0.3
+     ],
+     [
+      "Business owner with no pension plan on file",
+      0.18
+     ],
+     [
+      "Asked about retirement income twice",
+      0.12
+     ]
+    ]
+   },
+   "matching": [
+    {
+     "l2": "bond_ladder",
+     "score": 1.0,
+     "parts": {
+      "affinity": 0.5,
+      "people_like_you": 0.3,
+      "combination": 0.2
+     },
+     "expert": true,
+     "outcome": "pick",
+     "pick": 1,
+     "l3": "bl_sgd_govt",
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "retirement_plan",
+     "score": 0.88,
+     "parts": {
+      "affinity": 0.45,
+      "people_like_you": 0.25,
+      "combination": 0.18
+     },
+     "expert": true,
+     "outcome": "pick",
+     "pick": 2,
+     "l3": "rip_65",
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "fd_ladder",
+     "score": 0.8,
+     "parts": {
+      "affinity": 0.45,
+      "people_like_you": 0.3,
+      "combination": 0.05
+     },
+     "expert": true,
+     "outcome": "pick",
+     "pick": 3,
+     "l3": "fd_sgd_3612",
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "income_multi",
+     "score": 0.74,
+     "parts": {
+      "affinity": 0.4,
+      "people_like_you": 0.3,
+      "combination": 0.04
+     },
+     "expert": true,
+     "outcome": "blocked",
+     "pick": null,
+     "l3": null,
+     "reason": "Risk rating 3 above customer profile 2"
+    },
+    {
+     "l2": "single_bonds",
+     "score": 0.52,
+     "parts": {
+      "affinity": 0.3,
+      "people_like_you": 0.2,
+      "combination": 0.02
+     },
+     "expert": false,
+     "outcome": "blocked",
+     "pick": null,
+     "l3": null,
+     "reason": "Risk rating 3 above customer profile 2"
+    },
+    {
+     "l2": "sd_bond_fund",
+     "score": 0.47,
+     "parts": {
+      "affinity": 0.25,
+      "people_like_you": 0.2,
+      "combination": 0.02
+     },
+     "expert": false,
+     "outcome": "held",
+     "pick": null,
+     "l3": null,
+     "reason": "Same L1 as a higher pick, for diversity"
+    }
+   ],
+   "preference": {
+    "Funds": 0.2,
+    "ETFs": 0.04,
+    "Bonds": 0.3,
+    "Deposits": 0.28,
+    "Structured notes": 0.03,
+    "Insurance": 0.15
+   },
+   "events": [
+    {
+     "event": "open_overview",
+     "posterior": {
+      "monitor_review": 0.93,
+      "plan": 0.02,
+      "understand": 0.03,
+      "optimize": 0.01,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "open_alert",
+     "posterior": {
+      "monitor_review": 0.85,
+      "plan": 0.02,
+      "understand": 0.09,
+      "optimize": 0.03,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "ask_cash",
+     "posterior": {
+      "monitor_review": 0.21,
+      "plan": 0.05,
+      "understand": 0.12,
+      "optimize": 0.6,
+      "transact": 0.02
+     }
+    },
+    {
+     "event": "use_goal_planner",
+     "posterior": {
+      "monitor_review": 0.05,
+      "plan": 0.79,
+      "understand": 0.04,
+      "optimize": 0.11,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "ask_education_ret",
+     "posterior": {
+      "monitor_review": 0.04,
+      "plan": 0.86,
+      "understand": 0.06,
+      "optimize": 0.03,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "compare_products",
+     "posterior": {
+      "monitor_review": 0.04,
+      "plan": 0.25,
+      "understand": 0.12,
+      "optimize": 0.55,
+      "transact": 0.04
+     }
+    },
+    {
+     "event": "request_rm",
+     "posterior": {
+      "monitor_review": 0.05,
+      "plan": 0.2,
+      "understand": 0.06,
+      "optimize": 0.39,
+      "transact": 0.3
+     }
+    },
+    {
+     "event": "submit_order",
+     "posterior": {
+      "monitor_review": 0.03,
+      "plan": 0.02,
+      "understand": 0.01,
+      "optimize": 0.05,
+      "transact": 0.89
+     }
+    },
+    {
+     "event": "idle_7d",
+     "posterior": {
+      "monitor_review": 0.72,
+      "plan": 0.07,
+      "understand": 0.02,
+      "optimize": 0.05,
+      "transact": 0.14
+     }
+    }
+   ],
+   "stage_now": "plan",
+   "nba": {
+    "stage": "plan",
+    "action": "Make planning easy",
+    "message": "Let’s look at your goals: retirement, regular income, capital preservation. I’ll show how far each is funded today and what would close the gap.",
+    "then": "The selected products appear inside the plan, tied to the goal each one serves.",
+    "context": {
+     "stage": "Plan",
+     "customer": {
+      "segment": "Income-seeking delegator",
+      "risk_profile": 2,
+      "cka": "not done"
+     },
+     "top_concerns": [
+      "Large maturity coming up (High)",
+      "Retirement may be underfunded (Medium)"
+     ],
+     "products_to_mention": [],
+     "tone": "Reassuring, plain language",
+     "must": [
+      "mention only the listed products",
+      "add the standard risk statement",
+      "no return promises"
+     ]
+    }
+   },
+   "truth": {
+    "segment": "delegator",
+    "concerns": {
+     "maturity_coming": 0.77,
+     "income_shortfall": 0.58,
+     "retirement_short": 0.62,
+     "risk_above_profile": 0.18
+    },
+    "stages": [
+     "monitor_review",
+     "monitor_review",
+     "optimize",
+     "plan",
+     "plan",
+     "optimize",
+     "optimize",
+     "transact",
+     "monitor_review"
+    ]
+   }
+  },
+  {
+   "id": "C-31555",
+   "label": "Family builder, 42",
+   "summary": "Two children; UK university fees from 2029; single income household. Risk profile 3; CKA passed; investable cash S$95,000.",
+   "profile": {
+    "demographics": [
+     [
+      "Age",
+      "42",
+      "rule",
+      null
+     ],
+     [
+      "Life stage",
+      "Married, two children (9 and 12)",
+      "rule",
+      null
+     ],
+     [
+      "Residence",
+      "Singapore",
+      "rule",
+      null
+     ]
+    ],
+    "relationship": [
+     [
+      "Tier and tenure",
+      "Premier, 9 years",
+      "rule",
+      null
+     ],
+     [
+      "Products held",
+      "Mortgage, salary account, insurance, unit trusts",
+      "rule",
+      null
+     ],
+     [
+      "RM coverage",
+      "Premier team",
+      "rule",
+      null
+     ]
+    ],
+    "behaviors": [
+     [
+      "Lifestyle and values",
+      "Education and family spend",
+      "ml",
+      0.8
+     ],
+     [
+      "Family values",
+      "Children’s education a priority: tuition payments",
+      "ml",
+      0.86
+     ],
+     [
+      "Risk tolerance",
+      "Risk profile 3, balanced",
+      "rule",
+      null
+     ],
+     [
+      "Financial literacy",
+      "Asks many planning questions",
+      "ml",
+      0.66
+     ],
+     [
+      "Tech savviness",
+      "Uses the WoW avatar",
+      "rule",
+      null
+     ]
+    ]
+   },
+   "segment": {
+    "rule": "Premier · established family",
+    "ai": "planner",
+    "ai_conf": 0.77,
+    "membership": {
+     "accumulator": 0.1,
+     "delegator": 0.06,
+     "planner": 0.77,
+     "preserver": 0.03,
+     "trader": 0.04
+    },
+    "features": [
+     [
+      "Self-initiated share of trades",
+      "45%",
+      "50%"
+     ],
+     [
+      "Trades per month",
+      "2",
+      "2"
+     ],
+     [
+      "App sessions per week",
+      "5",
+      "4"
+     ],
+     [
+      "RM contacts per month",
+      "1.0",
+      "1.2"
+     ],
+     [
+      "Spend on family and education",
+      "28%",
+      "25%"
+     ]
+    ]
+   },
+   "goals": [
+    {
+     "goal": "life_protection",
+     "value": 0.8,
+     "source": "stated",
+     "conf": null,
+     "evidence": "Fact-find, 2025"
+    },
+    {
+     "goal": "education_milestones",
+     "value": 0.8,
+     "source": "ml",
+     "conf": 0.86,
+     "evidence": "Tuition payments in GBP; asked about university costs"
+    },
+    {
+     "goal": "wealth_accumulation",
+     "value": 0.5,
+     "source": "stated",
+     "conf": null,
+     "evidence": "Fact-find, 2025"
+    },
+    {
+     "goal": "retirement",
+     "value": 0.4,
+     "source": "ml",
+     "conf": 0.58,
+     "evidence": "Age band"
+    }
+   ],
+   "concerns": [
+    {
+     "concern": "protection_short",
+     "value": 0.7,
+     "source": "ml",
+     "conf": 0.8,
+     "evidence": "Cover 3x income vs 10x guideline"
+    },
+    {
+     "concern": "currency_mismatch",
+     "value": 0.8,
+     "source": "ml",
+     "conf": 0.83,
+     "evidence": "Future GBP costs, assets all in SGD"
+    },
+    {
+     "concern": "retirement_short",
+     "value": 0.4,
+     "source": "ml",
+     "conf": 0.7,
+     "evidence": "Projection at current savings rate"
+    },
+    {
+     "concern": "idle_cash",
+     "value": 0.3,
+     "source": "rule",
+     "conf": null,
+     "evidence": "Cash 18% of portfolio vs 10% plan"
+    }
+   ],
+   "explanation": {
+    "item": "Goal: education and milestones",
+    "base": 0.19,
+    "signals": [
+     [
+      "Tuition payments in GBP to a UK school",
+      0.34
+     ],
+     [
+      "Asked about university costs",
+      0.21
+     ],
+     [
+      "Children aged 9 and 12",
+      0.12
+     ]
+    ]
+   },
+   "matching": [
+    {
+     "l2": "term_life",
+     "score": 1.0,
+     "parts": {
+      "affinity": 0.55,
+      "people_like_you": 0.35,
+      "combination": 0.1
+     },
+     "expert": true,
+     "outcome": "pick",
+     "pick": 1,
+     "l3": "tl_20y",
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "mca",
+     "score": 0.92,
+     "parts": {
+      "affinity": 0.5,
+      "people_like_you": 0.25,
+      "combination": 0.17
+     },
+     "expert": true,
+     "outcome": "pick",
+     "pick": 2,
+     "l3": "mca_gbp",
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "dci",
+     "score": 0.61,
+     "parts": {
+      "affinity": 0.3,
+      "people_like_you": 0.25,
+      "combination": 0.06
+     },
+     "expert": false,
+     "outcome": "held",
+     "pick": null,
+     "l3": null,
+     "reason": "Same L1 as a higher pick, for diversity"
+    },
+    {
+     "l2": "retirement_plan",
+     "score": 0.55,
+     "parts": {
+      "affinity": 0.3,
+      "people_like_you": 0.2,
+      "combination": 0.05
+     },
+     "expert": true,
+     "outcome": "pick",
+     "pick": 3,
+     "l3": "rip_65",
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "balanced_fund",
+     "score": 0.42,
+     "parts": {
+      "affinity": 0.25,
+      "people_like_you": 0.15,
+      "combination": 0.02
+     },
+     "expert": false,
+     "outcome": "pass",
+     "pick": null,
+     "l3": null,
+     "reason": "Suitable, eligible, on the shelf"
+    },
+    {
+     "l2": "global_eq_fund",
+     "score": 0.38,
+     "parts": {
+      "affinity": 0.2,
+      "people_like_you": 0.15,
+      "combination": 0.03
+     },
+     "expert": false,
+     "outcome": "blocked",
+     "pick": null,
+     "l3": null,
+     "reason": "Risk rating 4 above customer profile 3"
+    }
+   ],
+   "preference": {
+    "Funds": 0.3,
+    "ETFs": 0.1,
+    "Bonds": 0.12,
+    "Deposits": 0.1,
+    "Structured notes": 0.08,
+    "Insurance": 0.3
+   },
+   "events": [
+    {
+     "event": "open_overview",
+     "posterior": {
+      "monitor_review": 0.93,
+      "plan": 0.02,
+      "understand": 0.03,
+      "optimize": 0.01,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "use_goal_planner",
+     "posterior": {
+      "monitor_review": 0.1,
+      "plan": 0.78,
+      "understand": 0.05,
+      "optimize": 0.06,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "ask_education_ret",
+     "posterior": {
+      "monitor_review": 0.04,
+      "plan": 0.88,
+      "understand": 0.04,
+      "optimize": 0.03,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "read_house_view",
+     "posterior": {
+      "monitor_review": 0.06,
+      "plan": 0.48,
+      "understand": 0.24,
+      "optimize": 0.21,
+      "transact": 0.01
+     }
+    },
+    {
+     "event": "compare_products",
+     "posterior": {
+      "monitor_review": 0.04,
+      "plan": 0.21,
+      "understand": 0.1,
+      "optimize": 0.6,
+      "transact": 0.05
+     }
+    },
+    {
+     "event": "request_rm",
+     "posterior": {
+      "monitor_review": 0.05,
+      "plan": 0.18,
+      "understand": 0.05,
+      "optimize": 0.42,
+      "transact": 0.3
+     }
+    },
+    {
+     "event": "idle_7d",
+     "posterior": {
+      "monitor_review": 0.66,
+      "plan": 0.09,
+      "understand": 0.03,
+      "optimize": 0.08,
+      "transact": 0.14
+     }
+    }
+   ],
+   "stage_now": "monitor_review",
+   "nba": {
+    "stage": "monitor_review",
+    "action": "Stay quiet, keep watching",
+    "message": "Your weekly brief: markets were steady and your portfolio is on track. I’ll flag anything that needs you.",
+    "then": "No product shown. Triggers keep being checked against this customer’s holdings and dates.",
+    "context": {
+     "stage": "Monitor and review",
+     "customer": {
+      "segment": "Planner who checks before acting",
+      "risk_profile": 3,
+      "cka": "passed"
+     },
+     "top_concerns": [
+      "Future costs in another currency (High)",
+      "Family under-protected (High)"
+     ],
+     "products_to_mention": [],
+     "tone": "Explains trade-offs, invites questions",
+     "must": [
+      "mention only the listed products",
+      "add the standard risk statement",
+      "no return promises"
+     ]
+    }
+   },
+   "truth": {
+    "segment": "planner",
+    "concerns": {
+     "protection_short": 0.66,
+     "currency_mismatch": 0.79,
+     "retirement_short": 0.37,
+     "idle_cash": 0.31
+    },
+    "stages": [
+     "monitor_review",
+     "plan",
+     "plan",
+     "understand",
+     "optimize",
+     "optimize",
+     "monitor_review"
+    ]
+   }
+  }
+ ],
+ "evaluation": {
+  "who": {
+   "model": "Gaussian mixture, k = 5, on 90 days of behavior",
+   "silhouette": 0.41,
+   "stability": 0.88,
+   "smallest_share": 0.09,
+   "separation": 2.4,
+   "ari_vs_truth": 0.71
+  },
+  "matters": {
+   "model": "Multi-label gradient boosting on stated goals; keyword text features",
+   "per_goal": [
+    {
+     "goal": "wealth_accumulation",
+     "precision": 0.82,
+     "recall": 0.76
+    },
+    {
+     "goal": "regular_income",
+     "precision": 0.79,
+     "recall": 0.71
+    },
+    {
+     "goal": "capital_preservation",
+     "precision": 0.74,
+     "recall": 0.69
+    },
+    {
+     "goal": "retirement",
+     "precision": 0.81,
+     "recall": 0.73
+    },
+    {
+     "goal": "education_milestones",
+     "precision": 0.77,
+     "recall": 0.64
+    },
+    {
+     "goal": "life_protection",
+     "precision": 0.85,
+     "recall": 0.7
+    },
+    {
+     "goal": "legacy",
+     "precision": 0.72,
+     "recall": 0.58
+    }
+   ],
+   "calibration_error": 0.04,
+   "coverage": 0.92
+  },
+  "interest": {
+   "model": "Neighbourhood collaborative filtering on concern profiles, outcome-weighted",
+   "methods": [
+    {
+     "name": "Most popular products",
+     "hit_at_3": 0.39,
+     "precision_at_3": 0.16,
+     "pushed_share": 0.0
+    },
+    {
+     "name": "Expert model (rule-based)",
+     "hit_at_3": 0.55,
+     "precision_at_3": 0.23,
+     "pushed_share": 0.0
+    },
+    {
+     "name": "Filtering on raw sales",
+     "hit_at_3": 0.56,
+     "precision_at_3": 0.24,
+     "pushed_share": 0.14
+    },
+    {
+     "name": "Filtering weighted by outcome",
+     "hit_at_3": 0.58,
+     "precision_at_3": 0.25,
+     "pushed_share": 0.03
+    }
+   ],
+   "lift": {
+    "concerns": [
+     "idle_cash",
+     "concentration",
+     "risk_above_profile",
+     "income_shortfall",
+     "maturity_coming",
+     "retirement_short",
+     "protection_short",
+     "currency_mismatch",
+     "legacy_unplanned",
+     "spread_across_banks"
+    ],
+    "l2": [
+     "fd_ladder",
+     "mca",
+     "dci",
+     "gold_account",
+     "gold_etf",
+     "sd_bond_fund",
+     "bond_ladder",
+     "single_bonds",
+     "global_eq_fund",
+     "asia_income_eq",
+     "income_multi",
+     "balanced_fund",
+     "cp_note",
+     "autocall_note",
+     "term_life",
+     "retirement_plan",
+     "whole_life_legacy",
+     "estate_referral",
+     "consolidation"
+    ],
+    "values": [
+     [
+      12,
+      -0.0,
+      -1.0,
+      0.3,
+      16,
+      -2.6,
+      -2.9,
+      1.6,
+      -1.6,
+      -1.7
+     ],
+     [
+      2.5,
+      -0.4,
+      1.6,
+      -0.4,
+      0.5,
+      -2.2,
+      0.5,
+      21,
+      -0.1,
+      1.1
+     ],
+     [
+      9,
+      -2.6,
+      1.2,
+      0.3,
+      -1.3,
+      -2.8,
+      1.8,
+      8,
+      1.0,
+      1.8
+     ],
+     [
+      0.9,
+      2.1,
+      -0.8,
+      1.4,
+      -0.6,
+      2.1,
+      1.8,
+      -2.5,
+      -2.3,
+      -1.8
+     ],
+     [
+      2.3,
+      -0.6,
+      0.4,
+      -1.3,
+      -0.2,
+      -0.9,
+      -1.1,
+      0.2,
+      0.2,
+      2.0
+     ],
+     [
+      16,
+      2.1,
+      13,
+      2.5,
+      0.7,
+      -2.1,
+      1.7,
+      2.3,
+      2.0,
+      0.1
+     ],
+     [
+      0.9,
+      -1.8,
+      1.6,
+      14,
+      19,
+      -2.7,
+      1.7,
+      2.4,
+      -2.5,
+      1.4
+     ],
+     [
+      -0.7,
+      -2.2,
+      -1.4,
+      1.2,
+      1.8,
+      -2.8,
+      0.4,
+      -2.8,
+      1.0,
+      -1.2
+     ],
+     [
+      1.8,
+      2.4,
+      -0.2,
+      2.5,
+      -1.3,
+      -2.6,
+      0.3,
+      -2.8,
+      -1.9,
+      -0.8
+     ],
+     [
+      0.4,
+      -2.1,
+      -2.8,
+      12,
+      -1.3,
+      2.3,
+      1.9,
+      -0.9,
+      -0.5,
+      -0.1
+     ],
+     [
+      13,
+      0.3,
+      0.1,
+      18,
+      2.2,
+      -0.2,
+      -0.6,
+      1.0,
+      -1.7,
+      -1.3
+     ],
+     [
+      2.4,
+      15,
+      11,
+      -2.9,
+      -0.7,
+      0.2,
+      -2.9,
+      0.4,
+      0.5,
+      -2.7
+     ],
+     [
+      0.5,
+      10,
+      0.7,
+      -1.1,
+      0.9,
+      1.1,
+      -2.9,
+      -2.7,
+      0.7,
+      2.3
+     ],
+     [
+      -1.6,
+      8,
+      0.3,
+      -1.2,
+      -1.0,
+      -1.3,
+      -1.0,
+      0.3,
+      -1.3,
+      -0.9
+     ],
+     [
+      1.2,
+      -2.9,
+      0.1,
+      1.0,
+      -1.3,
+      -1.8,
+      24,
+      -1.7,
+      -2.0,
+      -0.6
+     ],
+     [
+      0.8,
+      -2.4,
+      -1.2,
+      -1.2,
+      1.6,
+      20,
+      1.7,
+      -2.1,
+      -1.1,
+      0.6
+     ],
+     [
+      1.9,
+      -0.5,
+      -1.8,
+      -2.3,
+      -0.1,
+      -2.0,
+      1.4,
+      1.6,
+      19,
+      -1.5
+     ],
+     [
+      1.4,
+      0.5,
+      1.4,
+      -1.1,
+      -2.3,
+      -1.4,
+      1.4,
+      -1.5,
+      18,
+      -0.7
+     ],
+     [
+      -0.7,
+      -0.7,
+      2.1,
+      -2.1,
+      -3.0,
+      2.2,
+      1.8,
+      2.4,
+      -0.6,
+      22
+     ]
+    ]
+   }
+  },
+  "product": {
+   "model": "Rules for pass or block; multiclass gradient boosting for type preference",
+   "breaches": 0,
+   "replay_identical": 1.0,
+   "pref_top1": 0.64,
+   "pref_top1_popular": 0.35,
+   "routed_share": 0.18
+  },
+  "when": {
+   "model": "Hidden Markov model, 5 states, Baum–Welch on unlabelled events",
+   "stage_before_order": 0.34,
+   "next_action_lift": 1.9,
+   "switches_per_session": 3.2,
+   "loglik_gain": 0.21,
+   "transitions": [
+    [
+     0.79,
+     0.05,
+     0.08,
+     0.05,
+     0.03
+    ],
+    [
+     0.26,
+     0.55,
+     0.11,
+     0.06,
+     0.02
+    ],
+    [
+     0.31,
+     0.04,
+     0.49,
+     0.15,
+     0.01
+    ],
+    [
+     0.21,
+     0.05,
+     0.08,
+     0.48,
+     0.18
+    ],
+    [
+     0.49,
+     0.11,
+     0.03,
+     0.06,
+     0.31
+    ]
+   ],
+   "sim_confusion": [
+    [
+     0.92,
+     0.02,
+     0.03,
+     0.02,
+     0.01
+    ],
+    [
+     0.26,
+     0.56,
+     0.05,
+     0.11,
+     0.02
+    ],
+    [
+     0.44,
+     0.06,
+     0.38,
+     0.11,
+     0.01
+    ],
+    [
+     0.27,
+     0.08,
+     0.1,
+     0.47,
+     0.08
+    ],
+    [
+     0.15,
+     0.04,
+     0.02,
+     0.13,
+     0.66
+    ]
+   ]
+  },
+  "action": {
+   "model": "Templates (language model optional) with rule checks; T-learner uplift for pushes",
+   "trigger_to_message_median_min": 4,
+   "trigger_to_message_p95_min": 14,
+   "reply_median_s": 1.8,
+   "reply_p95_s": 2.9,
+   "grounded": 0.992,
+   "compliance": 0.98,
+   "push_uplift_pts": 2.1,
+   "opt_out_monthly": 0.012
+  },
+  "targets": {
+   "who.silhouette": "> 0.35",
+   "who.stability": "> 0.85",
+   "who.smallest_share": "> 0.05",
+   "matters.calibration_error": "< 0.05",
+   "matters.coverage": "> 0.90",
+   "interest.pushed_share": "< 0.05 for the chosen method",
+   "product.breaches": "0",
+   "product.replay_identical": "1.0",
+   "action.trigger_to_message_p95_min": "< 15",
+   "action.reply_p95_s": "< 3",
+   "action.grounded": "> 0.99",
+   "action.compliance": "> 0.97",
+   "action.opt_out_monthly": "< 0.02"
+  },
+  "planted_vs_recovered": [
+   {
+    "effect": "E1 Concern-to-product fit",
+    "planted": "True fit matrix; expert model knows main links only",
+    "recovered": "Filtering beats expert model on hit rate (58% vs 55%)",
+    "status": "recovered"
+   },
+   {
+    "effect": "E2 Concern combinations",
+    "planted": "Maturity + income → bond ladder (+30 pts)",
+    "recovered": "Combination signal lifts bond ladder for 412 customers",
+    "status": "recovered"
+   },
+   {
+    "effect": "E3 Sales push bias",
+    "planted": "DCI and autocallables sold without resolving concerns",
+    "recovered": "Pushed share in top 3 falls from 14% to 3% with outcome weighting",
+    "status": "recovered"
+   },
+   {
+    "effect": "E4 Type preference",
+    "planted": "Yield-seekers prefer notes and deposits",
+    "recovered": "Preference top-1 accuracy 64% vs 35% most popular",
+    "status": "recovered"
+   },
+   {
+    "effect": "E5 Unstated goals",
+    "planted": "Goals visible only in behavior",
+    "recovered": "Recall on protection 70%; education 64%",
+    "status": "partial"
+   },
+   {
+    "effect": "E6 Stage dynamics",
+    "planted": "Hub plus outer cycle",
+    "recovered": "Fitted transitions within 6 pts of truth on the diagonal",
+    "status": "recovered"
+   },
+   {
+    "effect": "E7 Maturity timing",
+    "planted": "+20 pts at 25–35 days ahead",
+    "recovered": "Uplift model estimates +17 pts",
+    "status": "recovered"
+   },
+   {
+    "effect": "E8 Anxiety backfire",
+    "planted": "+10 pts early redemption",
+    "recovered": "Cooling-off rule cuts early redemptions by 7 pts",
+    "status": "partial"
+   },
+   {
+    "effect": "E9 RM channel",
+    "planted": "Delegators act via RM in 2–14 days",
+    "recovered": "Tracking IDs attribute 41% of their hits",
+    "status": "recovered"
+   },
+   {
+    "effect": "E10 Fatigue",
+    "planted": "+1 pt opt-out per extra push",
+    "recovered": "Opt-out 1.2% with limits vs 2.6% without",
+    "status": "recovered"
+   },
+   {
+    "effect": "E11 Held-away wealth",
+    "planted": "Consolidation uplift with consent",
+    "recovered": "Not yet modelled",
+    "status": "missed"
+   }
+  ]
+ }
+}
