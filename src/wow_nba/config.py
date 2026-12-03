@@ -114,8 +114,9 @@ class BehaviourCfg(_Strict):
     complaint_base: float
     opt_out_base: float
     anxiety_drawdown_gain: float
+    anxiety_event_gain: float
+    anxiety_decay: float
     anxious_threshold: float
-    inflow_rate_per_month: float
     large_inflow_rate_per_year: float
     generic_uplift: dict[str, float]
     conversation_uplift_by_stage: dict[str, float]
@@ -250,6 +251,7 @@ class PoliciesCfg(_Strict):
     ranker: RankerCfg
     value: ValueCfg
     need_windows: dict[str, str]
+    model_portfolios: dict[int, dict[str, float]]
     policies_to_compare: list[str]
 
     @field_validator("windows_days")
@@ -281,6 +283,10 @@ class Config(_Strict):
     exposures: ExposuresCfg
     policies: PoliciesCfg
     genai: GenAICfg
+
+    @property
+    def pushes(self) -> PushesCfg:
+        return self.policies.pushes
 
 
 def _load_yaml(path: Path) -> dict[str, Any]:

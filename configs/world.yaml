@@ -42,7 +42,7 @@ behaviour:
   organic_trade_rate_per_day: {AD: 0.10, VA: 0.030, BD: 0.010, PR: 0.010}  # AD is re-calibrated to hit P1 base_hit_lift
   tier_activity_mult: {premier_private: 1.5, premier: 1.0, emerging_affluent: 0.7}
   buy_share: 0.60
-  session_rate_per_day: {AD: 0.10, VA: 0.08, BD: 0.02, PR: 0.04}
+  session_rate_per_day: {AD: 0.06, VA: 0.05, BD: 0.015, PR: 0.03}   # scaled by digital affinity
   rm_contact_rate_per_week: {AD: 0.02, VA: 0.05, BD: 0.15, PR: 0.08}   # organic RM touchpoints (not decisions)
   push_open_base: 0.45                 # scaled by digital affinity
   interest_given_open: 0.30
@@ -50,9 +50,10 @@ behaviour:
   early_redemption_base: 0.05
   complaint_base: 0.002
   opt_out_base: 0.001
-  anxiety_drawdown_gain: 8.0
+  anxiety_drawdown_gain: 25.0          # anxiety rises with 10-day drawdown beyond the threshold
+  anxiety_event_gain: 18.0             # ...and with the day's market-event impact on the portfolio
+  anxiety_decay: 0.85                  # anxiety fades back to baseline at this daily rate
   anxious_threshold: 0.60
-  inflow_rate_per_month: 1.0           # small salary-like inflows
   large_inflow_rate_per_year: 0.8      # bonuses, sales: create idle cash
   generic_uplift: {idea: 0.03, explain: 0.02, show_impact: 0.02, reinvest: 0.05, rm_handoff: 0.04,
                    hold_for_brief: 0.02, link_accounts: 0.0, execute: 0.05}

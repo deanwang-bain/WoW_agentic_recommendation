@@ -55,6 +55,13 @@ ranker:
   push_cost_sgd: 2.0              # P2 pushes only if expected incremental value exceeds this
   min_hit_sgd: 1000               # net flow needed to count an exposure hit
 
+model_portfolios:                 # target asset-class mix per risk profile (drift need)
+  1: {cash: 0.40, bond: 0.45, equity: 0.05, multi: 0.10}
+  2: {cash: 0.25, bond: 0.45, equity: 0.15, multi: 0.15}
+  3: {cash: 0.10, bond: 0.35, equity: 0.35, multi: 0.15, commodity: 0.05}
+  4: {cash: 0.05, bond: 0.25, equity: 0.55, multi: 0.05, commodity: 0.05, alternative: 0.05}
+  5: {cash: 0.05, bond: 0.10, equity: 0.70, commodity: 0.10, alternative: 0.05}
+
 value:
   expected_ticket_sgd: {premier_private: 150000, premier: 40000, emerging_affluent: 12000}
 

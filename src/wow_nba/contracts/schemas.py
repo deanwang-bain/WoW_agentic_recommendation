@@ -222,7 +222,7 @@ outcomes = DataFrameSchema(
         "exposure_hit": Column(bool),
         "hit_channel": _cat(["app", "rm", "none"]),
         "hit_value": Column(float, Check.ge(0)),
-        "quality_ok": Column(bool, nullable=True),
+        "quality_ok": Column("boolean", nullable=True),
         "opt_out": Column(bool),
         # added: the attribution report (P3) compares these
         "hit_rec_id": Column(bool),  # a transaction carrying this rec_id hit the exposure
