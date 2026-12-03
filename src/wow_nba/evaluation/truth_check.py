@@ -277,3 +277,201 @@ def _rm_lag() -> str:
     q = lag.quantile([0.1, 0.5, 0.9])
     return (f"n = {len(lag)}; p10 {q[0.1]:.0f}, median {q[0.5]:.0f}, p90 {q[0.9]:.0f} days; "
             f"{pct((lag > 7).mean())} land after a 7-day event window.")
+
+
+# ------------------------------------------------------------------------------ M3-M5
+def model_report(cfg: Config) -> str:
+    """Recovery of planted truth by every model (reports/truth_check.md)."""
+    from sklearn.metrics import adjusted_rand_score, confusion_matrix, f1_score
+
+    from wow_nba.config import INTENTS, STAGES
+    from wow_nba.models import registry
+    from wow_nba.models.sow import band
+    from wow_nba.models.train import random_arm, wrapper_availability, wrapper_features
+    from wow_nba.simulator.behaviour import wrapper_utility
+
+    fdir = registry.features_dir()
+    metrics = json.loads((registry.model_dir() / "metrics.json").read_text())
+    tc = _truth("truth_clients")
+    n_weeks = cfg.world.calendar.history_weeks
+    start = pd.Timestamp(cfg.world.calendar.start)
+    secs: list[str] = []
+    recovery: list[list] = []
+
+    # Segmentation.
+    cw = pd.read_parquet(fdir / "client_week.parquet")
+    last = cw[cw["week"] == n_weeks].merge(tc[["client_id", "segment"]], on="client_id")
+    ari = adjusted_rand_score(last["segment"], last["segment_pred"])
+    cm = pd.crosstab(last["segment"], last["segment_pred"]).reindex(index=SEGMENTS, columns=SEGMENTS, fill_value=0)
+    acc = float((last["segment"] == last["segment_pred"]).mean())
+    seg_model = registry.load("segmentation")
+    secs.append(f"## Segmentation (Gaussian mixture, k=4)\nAdjusted Rand index vs true advice style: **{ari:.3f}**; "
+                f"label accuracy after centroid naming {pct(acc)}; mean confidence {last['seg_conf'].mean():.2f}.\n\n"
+                "Rows: true segment; columns: predicted.\n\n" + table(cm, "{:.0f}", index=True)
+                + "\n\nCentroids (behaviour features):\n\n" + table(seg_model.centroids))
+
+    # Intent and sentiment.
+    up = pd.read_parquet(fdir / "utter_pred.parquet").merge(_truth("truth_utterances"), on=["session_id", "turn"])
+    ia = float((up["intent_pred"] == up["intent"]).mean())
+    sa = float((up["sent_pred"] == up["sentiment"]).mean())
+    per = up.assign(ok=up["intent_pred"] == up["intent"]).groupby("intent")["ok"].mean()
+    secs.append(f"## Intent and sentiment (TF-IDF + logistic regression)\nAccuracy vs truth on all {len(up):,} "
+                f"utterances: intent **{ia:.3f}**, sentiment **{sa:.3f}** (labelled-holdout: "
+                f"{metrics['intent_acc_labelled_holdout']:.3f} / {metrics['sentiment_acc_labelled_holdout']:.3f}).\n\n"
+                + table(per.reindex(list(INTENTS)).rename("accuracy").reset_index()))
+
+    # Moment detector.
+    mp = pd.read_parquet(fdir / "session_moment.parquet")
+    ts = _truth("truth_sessions").set_index("session_id")
+    mm = mp.join(ts, how="inner")
+    f1 = f1_score(mm["stage"], mm["moment_pred"], average="macro")
+    cmm = pd.DataFrame(confusion_matrix(mm["stage"], mm["moment_pred"], labels=list(STAGES)),
+                       index=list(STAGES), columns=list(STAGES))
+    secs.append(f"## Moment detector (LightGBM, 5 stages)\nMacro-F1 vs true stage on all {len(mm):,} sessions: "
+                f"**{f1:.3f}**.\n\nRows: true stage; columns: predicted.\n\n" + table(cmm, "{:.0f}", index=True))
+
+    # Decision-level models.
+    X = pd.read_parquet(fdir / "decision_X.parquet")
+    meta = pd.read_parquet(fdir / "decision_meta.parquet")
+    te = _truth("truth_effects").set_index("rec_id")
+    meta = meta.join(te[["segment", "anxious", "p0", "p1", "true_cate", "stage"]], on="rec_id")
+    test = meta["test"].to_numpy(bool)
+    p0m = (meta["policy"] == "P0_wow_today_proxy").to_numpy()
+    prop = registry.load("propensity")
+    pp = prop.predict(X)
+    r_p1 = float(np.corrcoef(pp[p0m & test], meta.loc[p0m & test, "p1"].where(meta.loc[p0m & test, "delivered"],
+                                                                              meta.loc[p0m & test, "p0"]))[0, 1])
+    cal = pd.DataFrame(metrics["propensity_calibration"])
+    secs.append(f"## Exposure propensity (LightGBM)\nTest AUC **{metrics['propensity_auc']:.3f}**; correlation with "
+                f"the true hit probability {r_p1:.3f}.\n\nCalibration (test deciles):\n\n" + table(cal, "{:.4f}"))
+
+    choice = metrics["uplift_choice"]
+    ups = {k: registry.load(f"uplift_{k}") for k in ("T", "X", "naive")}
+    ra, arm = random_arm(meta.assign(policy=meta["policy"]))
+    rows = []
+    for kind in ("T", "X"):
+        m = ups[kind]
+        sel = ra & test & (arm != "control")
+        est = m.predict(X[sel], meta.loc[sel, "action"].to_numpy())
+        r = float(np.corrcoef(est, meta.loc[sel, "true_cate"])[0, 1]) if sel.sum() > 2 else np.nan
+        selc = ra & test & (arm == "control")
+        estc = m.predict(X[selc], meta.loc[selc, "action"].to_numpy())
+        rc = float(np.corrcoef(estc, meta.loc[selc, "true_cate"])[0, 1]) if selc.sum() > 2 else np.nan
+        rows.append([kind, np.mean(list(metrics["qini"][kind].values())), r, rc,
+                     float(np.mean(est)), float(meta.loc[sel, "true_cate"].mean())])
+    secs.append("## Uplift (randomised arm)\nCorrelation of predicted uplift with the planted CATE on test "
+                "decisions (treated rows: the action they got; holdout rows: the action they would have got). "
+                f"Policy P2 uses the **{choice}-learner** (higher mean Qini on test).\n\n"
+                + table(pd.DataFrame(rows, columns=["learner", "mean_qini", "corr_true_cate_treated",
+                                                    "corr_true_cate_holdout", "mean_pred", "mean_true"]))
+                + "\n\nQini coefficient by action (test):\n\n"
+                + table(pd.DataFrame(metrics["qini"]).rename_axis("action").reset_index()))
+
+    best = ups[choice]
+    sel = ra & (arm != "control")
+    seg_tab = meta[sel].assign(pred=best.predict(X[sel], meta.loc[sel, "action"].to_numpy()))
+    seg_tab = seg_tab.groupby(["segment", "action"]).agg(n=("rec_id", "size"), predicted=("pred", "mean"),
+                                                         true=("true_cate", "mean"))
+    seg_tab = seg_tab[seg_tab["n"] >= 30].reset_index()
+    secs.append("## Uplift by true segment and action (randomised rows)\n" + table(seg_tab))
+
+    # Planted-effect recovery from the chosen uplift model.
+    def mean_pred(mask: np.ndarray, action: str, **over: float) -> float:
+        Xm = X[mask].copy()
+        for k, v in over.items():
+            Xm[k] = v
+        return float(best.predict(Xm, action).mean()) if mask.any() else np.nan
+
+    seg = meta["segment"].to_numpy()
+    p0rows = ra  # the rows the uplift models train on (logging-policy deliveries and global holdout)
+    ad = p0rows & (seg == "AD")
+    recovery.append(["P1", "AD idea uplift in events (high propensity, ~no uplift)",
+                     f"{mean_pred(ad & (meta['mode'] == 'event').to_numpy(), 'idea'):+.3f}",
+                     f"planted 0.00; AD propensity {pp[seg == 'AD'].mean():.3f} vs others {pp[seg != 'AD'].mean():.3f}"])
+    hv = p0rows & (seg == "VA") & (meta["need"] == "house_view_change_on_holding").to_numpy()
+    recovery.append(["P2", "VA, house-view change: explain vs idea",
+                     f"{mean_pred(hv, 'explain'):+.3f} vs {mean_pred(hv, 'idea'):+.3f}",
+                     "planted 0.12 vs 0.04"])
+    bd = p0rows & (seg == "BD") & (meta["mode"] == "event").to_numpy()
+    recovery.append(["P3", "BD: rm_handoff vs idea", f"{mean_pred(bd, 'rm_handoff'):+.3f} vs {mean_pred(bd, 'idea'):+.3f}",
+                     "planted 0.15 vs 0.01"])
+    prm = p0rows & (seg == "PR") & (meta["need"] == "maturity").to_numpy()
+    recovery.append(["P4", "PR maturity reinvest at lead 30 vs 5 days",
+                     f"{mean_pred(prm, 'reinvest', lead_days=30.0):+.3f} vs {mean_pred(prm, 'reinvest', lead_days=5.0):+.3f}",
+                     "planted 0.20 vs 0.03"])
+    anx = meta["anxious"].to_numpy(bool)
+    ev = p0rows & (seg != "AD") & (meta["mode"] == "event").to_numpy()
+    recovery.append(["P5", "idea uplift, truly anxious vs calm (non-AD events)",
+                     f"{mean_pred(ev & anx, 'idea'):+.3f} vs {mean_pred(ev & ~anx, 'idea'):+.3f}",
+                     "planted: ideas lose most of their effect under anxiety"])
+    lk = p0rows & (meta["need"] == "held_away_gap").to_numpy()
+    ha = tc.set_index("client_id").loc[meta["client_id"], "held_away_share"].to_numpy()
+    recovery.append(["P6", "link_accounts uplift, true held-away >50% vs <25%",
+                     f"{mean_pred(lk & (ha > 0.5), 'link_accounts'):+.3f} vs {mean_pred(lk & (ha < 0.25), 'link_accounts'):+.3f}",
+                     "planted 0.2 x held-away share"])
+    nonad = p0rows & (seg != "AD") & (meta["mode"] == "event").to_numpy()
+    recovery.append(["P9", "idea uplift with stance OW vs UW (non-AD)",
+                     f"{mean_pred(nonad, 'idea', ctx_stance=1.0):+.3f} vs {mean_pred(nonad, 'idea', ctx_stance=-1.0):+.3f}",
+                     "planted +0.03 vs -0.03"])
+    rm_all = (meta["action"] == "rm_handoff").to_numpy() & meta["delivered"].to_numpy()
+    naive = float(ups["naive"].predict(X[rm_all], "rm_handoff").mean())
+    rand = float(best.predict(X[rm_all], "rm_handoff").mean())
+    recovery.append(["P10", "rm_handoff uplift: naive (all rows) vs randomised model vs truth",
+                     f"{naive:+.3f} vs {rand:+.3f}", f"truth {meta.loc[rm_all, 'true_cate'].mean():+.3f}"])
+
+    # Wrapper preference vs true taste.
+    st = {t: contracts.read(t) for t in ("clients", "exposures", "products", "product_exposures")}
+    tx = contracts.read("transactions")
+    buys = tx[tx["side"] == "buy"].merge(st["products"][["product_id", "wrapper", "primary_exposure"]], on="product_id")
+    buys = buys.reset_index(drop=True)
+    wtest = pd.read_parquet(fdir / "wrapper_split.parquet")["test"].to_numpy(bool)
+    bt = buys[wtest]
+    wm = registry.load("wrapper")
+    WX = wrapper_features(bt["client_id"].to_numpy(str), bt["primary_exposure"].to_numpy(str), bt["ts"], cw, st, start)
+    avail = wrapper_availability(st, cfg)[bt["primary_exposure"].to_numpy()]
+    cl = st["clients"].set_index("client_id").loc[bt["client_id"]]
+    avail = avail * np.where(np.array([cfg.exposures.wrappers[w].requires_cka for w in wm.wrappers])[None, :]
+                             & ~cl["cka_passed"].to_numpy(bool)[:, None], 0.0, 1.0)
+    pw = wm.predict_proba(WX, avail)
+    tcl = tc.set_index("client_id").loc[bt["client_id"]]
+    u = wrapper_utility(cfg, tcl["yield_enhancement_taste"].to_numpy(), tcl["self_direction"].to_numpy(), wm.wrappers)
+    pt = np.exp(u - u.max(1, keepdims=True)) * avail
+    pt = pt / np.maximum(pt.sum(1, keepdims=True), 1e-12)
+    yi = np.array([wm.wrappers.index(w) for w in bt["wrapper"]])
+    ll_model = float(-np.log(np.clip(pw[np.arange(len(yi)), yi], 1e-6, 1)).mean())
+    ll_true = float(-np.log(np.clip(pt[np.arange(len(yi)), yi], 1e-6, 1)).mean())
+    yidx = [wm.wrappers.index(w) for w in cfg.world.planted_effects["P7_wrapper_taste"]["yield_wrappers"]]
+    taste = pd.qcut(tcl["yield_enhancement_taste"].to_numpy(), 3, labels=["low", "mid", "high"])
+    pyw = pd.DataFrame({"taste": taste, "model": pw[:, yidx].sum(1), "truth": pt[:, yidx].sum(1)}).groupby(
+        "taste", observed=True).mean()
+    secs.append(f"## Wrapper preference (LightGBM)\nTest log-loss: model **{ll_model:.3f}**, true taste "
+                f"(oracle) {ll_true:.3f}, exposure-frequency baseline {metrics['wrapper_logloss_exposure_baseline']:.3f}.\n\n"
+                "P(yield wrapper) by true yield-taste tercile:\n\n" + table(pyw, index=True))
+    recovery.append(["P7", "P(note or DCI), high vs low true taste",
+                     f"{pyw.loc['high', 'model']:.3f} vs {pyw.loc['low', 'model']:.3f}",
+                     f"truth {pyw.loc['high', 'truth']:.3f} vs {pyw.loc['low', 'truth']:.3f}"])
+
+    # Share-of-wallet.
+    # Truth = held-away wealth / (held-away + current bank AUM) at the end of history, the same
+    # definition as the label a client reveals by linking (balances grow, so not the static trait).
+    sp = pd.read_parquet(fdir / "sow_pred.parquet").merge(
+        tc[["client_id", "held_away_share", "total_wealth_sgd"]], on="client_id")
+    aum_end = np.expm1(last.set_index("client_id").loc[sp["client_id"], "log_aum"].to_numpy())
+    ha_amt = sp["held_away_share"].to_numpy() * sp["total_wealth_sgd"].to_numpy()
+    tb = band(ha_amt / (ha_amt + np.maximum(aum_end, 1)))
+    mae = float(np.abs(sp["sow_band"] - tb).mean())
+    base_mae = float(np.abs(np.median(tb) - tb).mean())
+    secs.append(f"## Share-of-wallet (LightGBM, ordinal)\nTrained on {metrics['sow_labels']} clients who linked "
+                f"accounts (MAE on held-out linked clients {metrics.get('sow_mae_linked_holdout', float('nan')):.2f}). "
+                f"MAE vs true held-away band (0-4) on all clients: **{mae:.2f}** (median-band baseline "
+                f"{base_mae:.2f}); exact band {pct(float((sp['sow_band'] == tb).mean()))}. Clients who link are "
+                "self-selected, so all-client error is the honest test.")
+
+    secs.insert(0, "## Planted-effect recovery\nWhat the trained models say about each planted effect (uplift "
+                f"from the {choice}-learner, scored on the randomised rows with counterfactual inputs where noted).\n\n"
+                + table(pd.DataFrame(recovery, columns=["effect", "check", "model", "truth / note"])))
+    hd = (f"Segmentation ARI {ari:.2f}; intent accuracy {ia:.2f}; moment macro-F1 {f1:.2f}; propensity AUC "
+          f"{metrics['propensity_auc']:.2f}; uplift corr. with true CATE {rows[0 if choice == 'T' else 1][2]:.2f}; "
+          f"wrapper log-loss {ll_model:.2f} (oracle {ll_true:.2f}); share-of-wallet MAE {mae:.2f} bands.")
+    secs.insert(0, "**Headline:** " + hd)
+    return str(write_report("truth_check.md", "Truth check: what the models recover", secs))

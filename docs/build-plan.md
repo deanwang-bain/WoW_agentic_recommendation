@@ -33,20 +33,20 @@ checklist below updated. Ask before changing contracts, planted effects or the e
 - Accept: `reports/m2_truth.md` shows each planted effect visible in the randomised arm.
 
 ### M3 Features, needs, segmentation
-- [ ] Feature builders read contracts only.
-- [ ] Need detector with unit tests for each need.
-- [ ] Gaussian-mixture segmentation with confidence; ARI vs truth in report.
+- [x] Feature builders read contracts only.
+- [x] Need detector with unit tests for each need.
+- [x] Gaussian-mixture segmentation with confidence; ARI vs truth in report.
 
 ### M4 Understanding and moments
-- [ ] Intent and sentiment fallback classifier (TF-IDF + logistic regression).
-- [ ] Optional Claude API path in `genai/understand.py`, cached, off by default.
-- [ ] LightGBM moment detector; macro-F1 and confusion matrix vs truth.
+- [x] Intent and sentiment fallback classifier (TF-IDF + logistic regression).
+- [x] Optional Claude API path in `genai/understand.py`, cached, off by default.
+- [x] LightGBM moment detector; macro-F1 and confusion matrix vs truth.
 
 ### M5 Propensity, uplift, wrapper, share-of-wallet
-- [ ] Propensity model (AUC, calibration).
-- [ ] T-learner and X-learner on the random arm; Qini/AUUC; correlation with true CATE.
-- [ ] Naive (non-random) uplift estimate to show P10 bias.
-- [ ] Wrapper preference and share-of-wallet models.
+- [x] Propensity model (AUC, calibration).
+- [x] T-learner and X-learner on the random arm; Qini/AUUC; correlation with true CATE.
+- [x] Naive (non-random) uplift estimate to show P10 bias.
+- [x] Wrapper preference and share-of-wallet models.
 - Accept: `reports/truth_check.md` covers all models.
 
 ### M6 Decision engine

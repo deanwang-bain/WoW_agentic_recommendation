@@ -89,6 +89,13 @@ SENTIMENT_WORDS = {
     "positive": ["great,", "nice gains!", "happy with this,", "thanks!", "good news,"],
 }
 
+# Phrasings that do not reveal the intent: the label is still the true intent, so these cap the
+# achievable classifier accuracy (~0.9) the way real, underspecified chat turns do.
+AMBIGUOUS = ["what do you think?", "tell me more about {exp}", "and {exp}?", "hmm, ok", "can you help with {exp}",
+             "what about this one?", "so what now?", "anything I should know?", "and then?"]
+AMBIGUOUS_SHARE = 0.12
+UNMARKED_SENTIMENT_SHARE = 0.20  # negative/positive turns with no sentiment word
+
 
 def _typo(rnd: random.Random, s: str) -> str:
     if len(s) < 6:
@@ -122,8 +129,10 @@ def generate_session(
     for _ in range(n):
         intent = rnd.choices(INTENTS, weights=p)[0]
         sent = rnd.choices(SENTIMENTS, weights=sp)[0]
-        t = rnd.choice(TEMPLATES[intent]).format(exp=exp_label)
-        parts = [rnd.choice(SENTIMENT_WORDS[sent]), rnd.choice(pre), t, rnd.choice(post)]
+        pool = AMBIGUOUS if rnd.random() < AMBIGUOUS_SHARE else TEMPLATES[intent]
+        t = rnd.choice(pool).format(exp=exp_label)
+        mark = sent == "neutral" or rnd.random() >= UNMARKED_SENTIMENT_SHARE
+        parts = [rnd.choice(SENTIMENT_WORDS[sent if mark else "neutral"]), rnd.choice(pre), t, rnd.choice(post)]
         text = " ".join(x for x in parts if x).strip()
         r = rnd.random()
         if r < 0.10:
