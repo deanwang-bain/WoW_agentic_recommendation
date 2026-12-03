@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from wow_hp import contracts
@@ -108,7 +109,11 @@ def write_world(world: World, log: Callable[[str], None] = print) -> dict[str, P
     put_truth("truth_customers", p[["customer_id", "segment", *traits]])
     long = world.intensity.reset_index().melt(id_vars="customer_id", var_name="concern", value_name="intensity")
     long = long[long["intensity"] > 0].assign(as_of=history_start(cfg))
-    put_truth("truth_concerns", long)
+    ch = h.concern_changes  # each change a kept, resolving take-up made, dated
+    changed = pd.DataFrame({"customer_id": p["customer_id"].to_numpy()[ch["cust"].to_numpy(dtype=int)],
+                            "concern": np.array(list(world.intensity.columns), dtype=object)[ch["k"].to_numpy(dtype=int)],
+                            "intensity": ch["intensity"].to_numpy(dtype=float), "as_of": ch["ts"].to_numpy()})
+    put_truth("truth_concerns", pd.concat([long, changed], ignore_index=True))
     put_truth("truth_goals", world.goals)
     put_truth("truth_stages", truth_stages(cfg, p, world.activity))
     put_truth("truth_effects", world.effects)

@@ -5,7 +5,7 @@
 ## Run
 - Seed 20261203; 20,000 customers; history 2024-01-01 to 2026-12-31 (36 month ends).
 - Shelf: 9 L1, 19 L2, 24 standing L3 plus 942 launched notes (6 a week).
-- Tables: holdings 6,299,415 rows, transactions 4,481,490, concerns_rule 720,000.
+- Tables: holdings 6,376,706 rows, transactions 4,515,376, concerns_rule 720,000.
 
 ## Segments (truth)
 | segment | planted | realised |
@@ -64,25 +64,25 @@ Each rule in `taxonomy.yaml` evaluated on `concerns_rule` as written, against th
 
 | concern | rule fires | truly present | precision | recall |
 |---|---|---|---|---|
-| idle_cash | 0 | 0.604 | 0 | 0 |
-| concentration | 0.349 | 0.529 | 0.915 | 0.604 |
-| risk_above_profile | 0.135 | 0.424 | 0.981 | 0.312 |
-| income_shortfall | 0 | 0.425 | 0 | 0 |
-| maturity_coming | 0.128 | 0.118 | 0.539 | 0.583 |
-| protection_short | 0.288 | 0.634 | 1 | 0.454 |
-| legacy_unplanned | 0.095 | 0.28 | 0.853 | 0.288 |
+| idle_cash | 0 | 0.596 | 0 | 0 |
+| concentration | 0.345 | 0.529 | 0.915 | 0.598 |
+| risk_above_profile | 0.135 | 0.424 | 0.977 | 0.312 |
+| income_shortfall | 0 | 0.423 | 0 | 0 |
+| maturity_coming | 0.128 | 0.118 | 0.536 | 0.582 |
+| protection_short | 0.288 | 0.631 | 1 | 0.456 |
+| legacy_unplanned | 0.095 | 0.278 | 0.853 | 0.29 |
 
 **2026-12-31**
 
 | concern | rule fires | truly present | precision | recall |
 |---|---|---|---|---|
-| idle_cash | 0.049 | 0.604 | 0.669 | 0.054 |
-| concentration | 0.375 | 0.529 | 0.807 | 0.572 |
-| risk_above_profile | 0.162 | 0.424 | 0.938 | 0.358 |
-| income_shortfall | 0.134 | 0.425 | 0.935 | 0.294 |
-| maturity_coming | 0.121 | 0.107 | 0.597 | 0.673 |
-| protection_short | 0.09 | 0.634 | 1 | 0.141 |
-| legacy_unplanned | 0.058 | 0.28 | 0.685 | 0.142 |
+| idle_cash | 0.068 | 0.324 | 0.625 | 0.13 |
+| concentration | 0.288 | 0.511 | 0.775 | 0.437 |
+| risk_above_profile | 0.152 | 0.367 | 0.841 | 0.348 |
+| income_shortfall | 0.136 | 0.363 | 0.823 | 0.307 |
+| maturity_coming | 0.145 | 0.101 | 0.48 | 0.689 |
+| protection_short | 0.078 | 0.343 | 0.999 | 0.227 |
+| legacy_unplanned | 0.061 | 0.198 | 0.689 | 0.211 |
 
 - **Idle cash and income shortfall** need the plan and the income need from the fact-find, so they are visible only for the 40% with one, and only after its date (all fact-finds fall in the last 24 months). Hence no firing at the start.
 - **Risk above profile, protection and legacy** are measured with noise; mild true concerns stay below the rule thresholds, so recall is lower than precision.
@@ -129,48 +129,48 @@ Share of AUM by L1, 2024-01-31:
 
 | segment | bonds | deposits | equities | fx | insurance | metals | multi_asset | structured | cash |
 |---|---|---|---|---|---|---|---|---|---|
-| accumulator | 0.056 | 0.075 | 0.374 | 0.018 | 0.027 | 0.066 | 0.107 | 0.032 | 0.245 |
-| delegator | 0.214 | 0.387 | 0.042 | 0.02 | 0.025 | 0.021 | 0.096 | 0.073 | 0.122 |
-| planner | 0.115 | 0.145 | 0.197 | 0.105 | 0.029 | 0.031 | 0.181 | 0.01 | 0.189 |
-| preserver | 0.216 | 0.352 | 0.062 | 0.024 | 0.044 | 0.091 | 0.086 | 0.01 | 0.116 |
-| trader | 0.01 | 0.034 | 0.519 | 0.053 | 0.019 | 0.07 | 0.028 | 0.124 | 0.144 |
+| accumulator | 0.056 | 0.074 | 0.373 | 0.018 | 0.027 | 0.066 | 0.107 | 0.032 | 0.248 |
+| delegator | 0.213 | 0.386 | 0.041 | 0.02 | 0.025 | 0.021 | 0.096 | 0.073 | 0.125 |
+| planner | 0.115 | 0.144 | 0.196 | 0.105 | 0.029 | 0.031 | 0.181 | 0.01 | 0.19 |
+| preserver | 0.215 | 0.351 | 0.061 | 0.024 | 0.044 | 0.09 | 0.086 | 0.01 | 0.119 |
+| trader | 0.01 | 0.033 | 0.517 | 0.053 | 0.019 | 0.069 | 0.028 | 0.124 | 0.147 |
 
 Share of AUM by L1, 2026-12-31:
 
 | segment | bonds | deposits | equities | fx | insurance | metals | multi_asset | structured | cash |
 |---|---|---|---|---|---|---|---|---|---|
-| accumulator | 0.108 | 0.022 | 0.392 | 0.017 | 0.038 | 0.101 | 0.206 | 0.018 | 0.098 |
-| delegator | 0.264 | 0.295 | 0.076 | 0.011 | 0.051 | 0.038 | 0.131 | 0.019 | 0.116 |
-| planner | 0.151 | 0.076 | 0.235 | 0.083 | 0.044 | 0.057 | 0.241 | 0.006 | 0.106 |
-| preserver | 0.223 | 0.265 | 0.079 | 0.018 | 0.095 | 0.1 | 0.103 | 0.002 | 0.116 |
-| trader | 0.076 | 0.007 | 0.508 | 0.033 | 0.025 | 0.127 | 0.104 | 0.063 | 0.058 |
+| accumulator | 0.111 | 0.044 | 0.357 | 0.014 | 0.035 | 0.093 | 0.188 | 0.023 | 0.134 |
+| delegator | 0.252 | 0.304 | 0.075 | 0.01 | 0.052 | 0.037 | 0.121 | 0.023 | 0.127 |
+| planner | 0.137 | 0.118 | 0.217 | 0.081 | 0.045 | 0.055 | 0.221 | 0.005 | 0.121 |
+| preserver | 0.215 | 0.276 | 0.075 | 0.017 | 0.094 | 0.093 | 0.098 | 0.003 | 0.13 |
+| trader | 0.089 | 0.008 | 0.471 | 0.029 | 0.021 | 0.111 | 0.103 | 0.077 | 0.091 |
 
 - **Cash builds up for customers who rarely invest themselves** (delegators, preservers, planners): without a contact 65% of maturities are paid to cash, and only self-directed customers or an RM at a contact put it back to work (E7, see reports/m2_truth.md).
 - Products held at the end: median 9 per customer.
-- Fixed-term share of AUM by true maturity intensity (end): 0: 0.09; 0–0.4: 0.16; above 0.4: 0.40.
-- Largest market position / AUM by true concentration intensity (end): 0: 0.18; 0–0.4: 0.23; above 0.4: 0.29.
+- Fixed-term share of AUM by true maturity intensity (end): 0: 0.11; 0–0.4: 0.19; above 0.4: 0.40.
+- Largest market position / AUM by true concentration intensity (end): 0: 0.17; 0–0.4: 0.21; above 0.4: 0.27.
 
 ## Transactions
 | side | channel | rows |
 |---|---|---|
-| buy | app | 1,889,646 |
-| buy | auto | 19,148 |
-| buy | rm | 346,216 |
-| maturity | auto | 104,417 |
-| sell | app | 1,843,058 |
-| sell | rm | 276,628 |
-| transfer_in | app | 855 |
-| transfer_in | rm | 1,206 |
-| transfer_out | app | 151 |
-| transfer_out | rm | 165 |
+| buy | app | 1,902,122 |
+| buy | auto | 21,054 |
+| buy | rm | 356,451 |
+| maturity | auto | 114,744 |
+| sell | app | 1,841,796 |
+| sell | rm | 276,875 |
+| transfer_in | app | 895 |
+| transfer_in | rm | 1,138 |
+| transfer_out | app | 159 |
+| transfer_out | rm | 142 |
 
 | segment | trait trades/month | observed trades/month | trait self-direction | observed app share |
 |---|---|---|---|---|
-| accumulator | 4.996 | 5.115 | 0.721 | 0.801 |
-| delegator | 1.007 | 1.174 | 0.2 | 0.41 |
-| planner | 2.013 | 2.207 | 0.5 | 0.633 |
-| preserver | 0.607 | 0.748 | 0.119 | 0.365 |
-| trader | 19.94 | 19.39 | 0.919 | 0.941 |
+| accumulator | 4.996 | 5.157 | 0.721 | 0.8 |
+| delegator | 1.007 | 1.196 | 0.2 | 0.412 |
+| planner | 2.013 | 2.245 | 0.5 | 0.632 |
+| preserver | 0.607 | 0.761 | 0.119 | 0.365 |
+| trader | 19.94 | 19.41 | 0.919 | 0.941 |
 
 - Each switch is two trades (a sale and a purchase), and customers with fewer than two tradable positions do not trade. Customers without an RM trade in the app, which lifts the app share above the self-direction trait for RM-reliant segments.
 

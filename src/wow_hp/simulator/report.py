@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from wow_hp.config import DISCLAIMER, Config, repo_root
+from wow_hp.simulator.history import intensity_at
 from wow_hp.simulator.market import drawdown
 
 
@@ -34,7 +35,7 @@ def table(df: pd.DataFrame, index: bool = True, label: str = "") -> str:
 def _rule_check(world, when: pd.Timestamp) -> pd.DataFrame:
     cfg, h = world.cfg, world.history
     d = h.concerns_rule[h.concerns_rule["as_of"] == when].set_index("customer_id")
-    c = world.intensity.loc[d.index]
+    c = intensity_at(world.intensity, h.concern_changes, when + pd.Timedelta(days=1)).loc[d.index]
     out = {}
     for con in cfg.taxonomy.concerns:
         if not con.rule:

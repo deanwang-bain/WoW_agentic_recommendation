@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from wow_hp.config import DISCLAIMER, repo_root
+from wow_hp.simulator.history import intensity_at, present_at
 from wow_hp.simulator.report import _rule_check, table
 from wow_hp.simulator.stages import stationary, transition_matrix
 from wow_hp.simulator.streams import month_ends
@@ -35,15 +36,20 @@ def _with_truth(world) -> pd.DataFrame:
     return d
 
 
+def _present(world, cust: np.ndarray, ts: np.ndarray) -> np.ndarray:
+    """True concerns each customer had just before each time (a take-up's own resolution comes after it)."""
+    ts = np.asarray(ts, dtype="datetime64[ns]") - np.timedelta64(1, "m")
+    return present_at(world.intensity.to_numpy(), world.history.resolved_at, np.asarray(cust), ts)
+
+
 def _link_kind(world, d: pd.DataFrame) -> np.ndarray:
-    """Strongest true link between the decision's product and any concern the customer has."""
+    """Strongest true link between the decision's product and any concern the customer has that day."""
     fit = world.fit
-    present = world.intensity.to_numpy() > 0
+    present = _present(world, d["cust"].to_numpy(), d["ts"].to_numpy())
     j = d["l2"].map({x: i for i, x in enumerate(fit.l2)}).to_numpy()
     order = {"background": 0, "secondary": 1, "expert": 2}
     rank = np.vectorize(order.get)(fit.kind)
-    best = np.where(present[d["cust"].to_numpy()][:, :, None], rank[None, :, :], 0)
-    best = best[np.arange(len(d)), :, j].max(axis=1)
+    best = np.where(present, rank[:, j].T, 0).max(axis=1)
     return np.array(["background", "secondary", "expert"], dtype=object)[best]
 
 
@@ -101,17 +107,18 @@ def truth_report(world) -> Path:
 
     # E2
     add("### E2 Concern combinations")
-    present = world.intensity.to_numpy() > 0
     rows = []
     shows = d[d["action"].isin(PRODUCT_ACTIONS) & d["delivered"] & d["l2"].notna()]
     for a, b, j, lift in world.fit.combos:
         sel = shows[shows["l2"] == world.fit.l2[j]]
-        pa, pb = present[sel["cust"], a], present[sel["cust"], b]
+        ps = _present(world, sel["cust"].to_numpy(), sel["ts"].to_numpy())
+        pa, pb = ps[:, a], ps[:, b]
         hist = t[t["l2"] == world.fit.l2[j]]
+        ph = _present(world, hist["cust"].to_numpy(), hist["ts"].to_numpy())
         rows.append({"combination": f"{world.fit.concerns[a]} + {world.fit.concerns[b]} → {world.fit.l2[j]}",
                      "lift": lift, "booked, both": sel["booked"][pa & pb].mean(),
                      "booked, one": sel["booked"][pa ^ pb].mean(), "shows, both": int((pa & pb).sum()),
-                     "resolved, both": hist["resolved"][present[hist["cust"], a] & present[hist["cust"], b]].mean()})
+                     "resolved, both": hist["resolved"][ph[:, a] & ph[:, b]].mean()})
     add("Delivered shows of the combination product (all decisions, not only explored ones), and resolved share of "
         "its take-ups when both concerns are present.\n")
     add(table(pd.DataFrame(rows), index=False) + "\n")
@@ -123,7 +130,7 @@ def truth_report(world) -> Path:
     product = d[d["action"].isin(PRODUCT_ACTIONS) & d["delivered"] & d["explored"] & d["l2"].notna()]
     for prod, spec in pe.E3_sales_push_bias.pushed.items():
         cols = [tx.concern_ids.index(c) for c in spec.push_from]
-        fromc = present[hist["cust"]][:, cols].any(axis=1)
+        fromc = _present(world, hist["cust"].to_numpy(), hist["ts"].to_numpy())[:, cols].any(axis=1)
         share = (hist["l2"] == prod)[fromc].mean()
         res = hist[(hist["l2"] == prod)]["resolved"].dropna().mean()
         shown = product[product["l2"] == prod]
@@ -299,33 +306,70 @@ def truth_report(world) -> Path:
     return path
 
 
+def _idle_above_plan(world, when: pd.Timestamp) -> tuple[float, float, float]:
+    """Median cash above plan for customers with a fact-find who truly have idle cash, the median the truth
+    implies, and the median for the others."""
+    h, cr = world.history, world.history.concerns_rule
+    ff = cr[cr["planned_cash_share"].notna() & (cr["as_of"] == when)].set_index("customer_id")
+    c = intensity_at(world.intensity, h.concern_changes, when + pd.Timedelta(days=1))["idle_cash"].reindex(ff.index)
+    idle = c.to_numpy() > 0
+    above = (ff["cash_share"] - ff["planned_cash_share"]).to_numpy()
+    b = world.cfg.world.measurement["idle_cash"].coef[1]
+    return float(np.median(above[idle])), float(np.median(b * c.to_numpy()[idle])), float(np.median(above[~idle]))
+
+
 def _open_items(world, add) -> None:
-    """What M2 did to the measurable inputs the rules read, for decisions before M3."""
-    cfg, h, p = world.cfg, world.history, world.people
+    """How take-ups change the truth and what the rules can measure, and what is still open."""
+    cfg, h = world.cfg, world.history
     cr = h.concerns_rule
-    ff = cr[cr["planned_cash_share"].notna()]
-    last = ff[ff["as_of"] == ff["as_of"].max()].set_index("customer_id")
-    idle = world.intensity["idle_cash"].reindex(last.index).to_numpy() > 0
-    above = (last["cash_share"] - last["planned_cash_share"]).to_numpy()
-    target = p.set_index("customer_id")["cash_target_share"].reindex(last.index).to_numpy()
-    planned = last["planned_cash_share"].to_numpy()
-    chk = _rule_check(world, cr["as_of"].max())
-    t = h.takeup
-    cover = t["l2"].isin([x.id for x in cfg.products.l2 if "protection_short" in x.expert]).sum()
-    add("\n## Open items for M3")
-    add(f"1. **Idle cash drains.** At the end, customers with a fact-find and a true idle-cash concern hold a median "
-        f"{np.median(above[idle]):+.3f} of AUM in cash above plan (planted target {np.median((target - planned)[idle]):+.3f}); "
-        f"others {np.median(above[~idle]):+.3f}. Take-ups are paid from cash and nothing refills it, so the rule "
-        f"(`cash_share - planned_cash_share > 0.05`) catches {chk.loc['idle_cash', 'recall']:.1%} of true cases. "
-        "Proposal: a monthly top-up from income towards each customer's cash target (a new world.yaml setting). "
-        "Not changed without approval.")
-    add(f"2. **Take-ups close measurable gaps, the truth does not move.** {cover:,} protection take-ups added cover "
-        "and estate referrals recorded nominations, so the protection and legacy rules fire less by the end "
-        f"(recall {chk.loc['protection_short', 'recall']:.1%} and {chk.loc['legacy_unplanned', 'recall']:.1%}), "
-        "while `truth_concerns` is fixed at the start of the history. Proposal: add `truth_concerns` rows over "
-        "time (the contract has `as_of`) when a resolved take-up lowers a concern, so M3 compares like with like. "
-        "Not changed without approval: it changes what the truth table means.")
-    add("3. **Sample sizes for M7.** Exploration gives about 250 maturity reminders per lead band and a few hundred "
+    end = cr["as_of"].max()
+    ends = sorted(cr["as_of"].unique())
+    before = pd.Timestamp(ends[len(ends) - cfg.world.calendar.decision_log_months - 1])
+    now = intensity_at(world.intensity, h.concern_changes, end + pd.Timedelta(days=1))
+    tc = cfg.world.portfolio.cash_topup
+    start_n = (world.intensity > 0).sum()
+    gone = pd.Series((~np.isnat(h.resolved_at)).sum(axis=0), index=world.intensity.columns)
+    lowered = h.concern_changes.groupby("k")["cust"].nunique().reindex(range(len(gone)), fill_value=0)
+    res = pd.DataFrame({"present at the start": start_n, "lowered by a take-up": lowered.to_numpy(),
+                        "gone": gone, "present at the end": (now > 0).sum(),
+                        "mean intensity, start": world.intensity.where(world.intensity > 0).mean(),
+                        "mean intensity, end": now.where(now > 0).mean()})
+    add("\n## Concerns over time")
+    add("Kept take-ups lower true concerns from their date (`truth_concerns` holds the starting rows plus a dated "
+        "row for each change, so the rules can be compared with the truth on the same date):\n")
+    add("- A take-up that resolves a concern lowers the best-fitting concern the customer has (both for a "
+        "combination product, E2): a position by its share of AUM over the concern's `resolve_full_share`, "
+        "matched to how fast that concern's measured input moves; an estate referral fully.")
+    add("- The protection gap and wealth held elsewhere are states: any kept cover lowers the first by the years "
+        "of income it adds, and any kept consolidation lowers the second by the share of wealth moved in, each "
+        "over its measurement slope.")
+    add("- Idle cash is a tendency: purchases spend the cash and income rebuilds it, "
+        f"{tc.gap_share:.0%} of the shortfall below the cash target a month, at most {tc.income_share:.0%} of "
+        "the month's income. Only a take-up that resolves idle cash lowers the tendency.")
+    add(f"- Below the concern floor ({cfg.world.concern_floor}) a concern is gone.\n")
+    add(table(res, label="concern") + "\n")
+    chk = pd.concat({f"{before.date()}, before the logged months": _rule_check(world, before),
+                     f"{end.date()}, end": _rule_check(world, end)}, axis=1)
+    chk.columns = [f"{b} ({a.split(',')[0]})" for a, b in chk.columns]
+    add("Rules against the truth on the same date:\n")
+    add(table(chk, label="concern") + "\n")
+    b0, t0, o0 = _idle_above_plan(world, before)
+    b1, t1, o1 = _idle_above_plan(world, end)
+    add(f"Cash above plan, customers with a fact-find: on {before.date()} a median {b0:+.3f} of AUM for those who "
+        f"truly have idle cash (the truth implies {t0:+.3f}), {o0:+.3f} for the others; at the end {b1:+.3f} "
+        f"(truth {t1:+.3f}) and {o1:+.3f}. During the logged months WoW bookings spend cash faster than income "
+        "rebuilds it, so the idle-cash rule finds fewer of them by the end. The customers who still have a "
+        "concern at the end are those with milder gaps (the larger ones were closed), which also lowers recall "
+        "for protection and legacy.\n")
+    add("\n## Open items")
+    add("1. **Text and events use the starting concerns.** App events, avatar asks and RM notes are drawn before "
+        "the history, so a customer can still ask about a concern a take-up resolved. Fine for M3 weak labels; "
+        "worth knowing when reading text features against `truth_concerns` late in the history.")
+    add("2. **Target mixes do not change.** Redeploys still head for the starting mix, so a lowered "
+        "concentration can drift back a little in the measured inputs.")
+    add("3. **When to evaluate the rules in M3.** At the month before the logged months the measured inputs "
+        "track the truth best; at the end WoW has just spent idle cash. Report both.")
+    add("4. **Sample sizes for M7.** Exploration gives about 250 maturity reminders per lead band and a few hundred "
         "customer-weeks above three pushes: enough to see E7 and E10, noisy for fine-grained curves.")
 
 
@@ -371,4 +415,8 @@ def _choices(cfg) -> list[str]:
         "more often than not. These are the only text sources for the three concerns without a rule."),
         ("10. **Held-away wealth (E11):** a true share driven by spread_across_banks; visible in "
         "`profile_features` with consent only, with noise. Consolidation moves part of it in."),
+        ("11. **Cash is refilled from income** towards each customer's cash target (plan plus the idle-cash "
+         "measurement), so take-ups paid from cash do not wipe out the idle-cash signal."),
+        ("12. **Concerns change over time:** kept take-ups lower true concerns (see Concerns over time), and the "
+         "customer's pull towards products, E3 pushes and cash target follow from that day."),
     ]

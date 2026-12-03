@@ -145,3 +145,30 @@ def test_logging_policy_reads_no_truth() -> None:
     names = [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
     names += [n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
     assert not [x for x in names if "simulator" in x or "truth" in x]
+
+
+def test_concerns_only_fall_and_respect_the_floor(world) -> None:
+    ch = world.history.concern_changes
+    assert len(ch)
+    start = world.intensity.to_numpy()[ch["cust"].to_numpy(dtype=int), ch["k"].to_numpy(dtype=int)]
+    assert (ch["intensity"].to_numpy() <= start + 1e-12).all()
+    lvl = ch["intensity"].to_numpy()
+    assert ((lvl == 0) | (lvl >= world.cfg.world.concern_floor)).all()
+    steps = ch.sort_values("ts").groupby(["cust", "k"])["intensity"].diff().dropna()
+    assert (steps <= 1e-12).all()
+    end = history_end(world.cfg) + pd.Timedelta(days=1)
+    assert (ch["ts"] >= world.history.holdings["as_of"].min() - pd.Timedelta(days=31)).all() and (ch["ts"] < end).all()
+
+
+def test_idle_cash_measurement_tracks_the_truth_before_the_logged_months(world) -> None:
+    from wow_hp.simulator.history import intensity_at
+
+    cr = world.history.concerns_rule
+    ends = sorted(cr["as_of"].unique())
+    when = pd.Timestamp(ends[len(ends) - world.cfg.world.calendar.decision_log_months - 1])
+    d = cr[(cr["as_of"] == when) & cr["planned_cash_share"].notna()].set_index("customer_id")
+    c = intensity_at(world.intensity, world.history.concern_changes, when + pd.Timedelta(days=1))["idle_cash"]
+    above = d["cash_share"] - d["planned_cash_share"]
+    implied = world.cfg.world.measurement["idle_cash"].coef[1] * c.reindex(d.index)
+    assert above.rank().corr(implied.rank()) > 0.5  # maturities paid to cash make a few large outliers
+    assert (above - implied).abs().median() < 0.01

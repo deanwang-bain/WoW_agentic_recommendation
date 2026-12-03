@@ -34,6 +34,7 @@ from wow_hp.simulator.portfolio import (
     _Catalogue,
     _fresh_term,
     _holdings,
+    _lerp,
     _no_maturity,
     _pick_within,
     _rule_inputs,
@@ -61,8 +62,25 @@ class History:
     decisions: pd.DataFrame  # with internal columns: cust, opened, engaged, opted_out, window_days, lead_days, ...
     maturity: pd.DataFrame  # one row per maturity reminder: lead, delivered, reinvested
     held_share: np.ndarray  # customers x months: true held-away share of total wealth
+    resolved_at: np.ndarray  # customers x concerns: when take-ups brought the concern to zero (NaT: never)
+    concern_changes: pd.DataFrame  # cust, k (concern number), ts, intensity: each change a take-up made
     seen_noise: np.ndarray  # customers x months: noise on the visible held-away share
     arms: object
+
+
+def present_at(start: np.ndarray, resolved_at: np.ndarray, cust: np.ndarray, ts: np.ndarray) -> np.ndarray:
+    """True concerns for each (customer, time): there at the start of the history and not resolved by then."""
+    r = resolved_at[cust]
+    t = np.asarray(ts, dtype="datetime64[ns]").reshape(-1, 1)
+    return (start[cust] > 0) & (np.isnat(r) | (r > t))
+
+
+def intensity_at(intensity: pd.DataFrame, changes: pd.DataFrame, when: pd.Timestamp) -> pd.DataFrame:
+    """True intensity on a date: the starting intensity, or the latest level take-ups left it at by then."""
+    out = intensity.to_numpy().copy()
+    ch = changes[changes["ts"] <= when].groupby(["cust", "k"]).tail(1)
+    out[ch["cust"].to_numpy(dtype=int), ch["k"].to_numpy(dtype=int)] = ch["intensity"].to_numpy()
+    return pd.DataFrame(out, index=intensity.index, columns=intensity.columns)
 
 
 class _Roles:
@@ -119,6 +137,7 @@ def simulate_history(cfg: Config, streams: Streams, people: pd.DataFrame, intens
     cka = people["cka_passed"].to_numpy(dtype=bool)
     consent = people["consent_data_sharing"].to_numpy(dtype=bool)
     trades_rate = people["trades_per_month"].to_numpy()
+    planned_cash = people["planned_cash_true"].to_numpy()
     cash_target = people["cash_target_share"].to_numpy()
     income = people["annual_income"].to_numpy()
     ff = people["fact_find_date"].to_numpy(dtype="datetime64[ns]")
@@ -127,10 +146,24 @@ def simulate_history(cfg: Config, streams: Streams, people: pd.DataFrame, intens
     p_self_redeploy = np.clip(r_a + r_b * self_dir, 0, 1)
     rm_channel = people["segment"].isin(pe.E9_rm_channel.segments).to_numpy()
 
-    appeal, best = customer_fit(fit, c.to_numpy())
+    # True concern intensity now: a take-up that resolves a concern (and is kept) lowers it to zero.
+    c_now = c.to_numpy().copy()
+    resolved_at = np.full(c_now.shape, np.datetime64("NaT", "ns"), dtype="datetime64[ns]")
+    changes: list[pd.DataFrame] = []
+    full_share = np.array([tp.resolve_full_share[x] for x in cfg.taxonomy.concern_ids])
+    prot_col = cfg.taxonomy.concern_ids.index("protection_short")
+    cover_slope = abs(w.measurement["protection_short"].coef[1])  # years of income per unit of the gap
+    away_col = cfg.taxonomy.concern_ids.index("spread_across_banks")
+    away_slope = w.held_away_process.share[1]  # held-away share per unit of intensity
+    idle_col = cfg.taxonomy.concern_ids.index("idle_cash")
+    pushed_from = np.zeros((len(roles.ids), c_now.shape[1]))  # E3: a pushed sale resolves a concern it was pushed for
+    for p_l2, spec in pe.E3_sales_push_bias.pushed.items():
+        for con in spec.push_from:
+            pushed_from[roles.j[p_l2], cfg.taxonomy.concern_ids.index(con)] = 1.0
+    appeal, best = customer_fit(fit, c_now)
     pref, _, _ = type_preference(cfg, people)
     background = float(cfg.world.true_fit.background)
-    present = c.to_numpy() > 0
+    present = c_now > 0
     who_resp = Customers(self_direction=self_dir, sessions_week=people["app_sessions_week"].to_numpy(), has_rm=has_rm,
                          rm_channel=rm_channel, consent=consent, fit=best, preference=pref)
     st_book = np.array([w.response_process.stage_book[s] for s in cfg.taxonomy.stage_ids])
@@ -339,6 +372,55 @@ def simulate_history(cfg: Config, streams: Streams, people: pd.DataFrame, intens
                 "source": source, "fit": best[cust_b, j], "anxious_idea": anx_idea,
             }))
 
+            # Kept, resolving take-ups lower the concern they resolve from their date: the best-fitting one the
+            # customer has, both for a combination product (E2). A position lowers it by its share of AUM over
+            # resolve_full_share; a referral resolves it. The protection gap and wealth held elsewhere are states:
+            # any kept cover lowers the first by the years of income added, and any kept consolidation the second
+            # by the share of wealth moved in, each over its slope. Idle cash is a
+            # tendency: other purchases spend the cash and income rebuilds it (step 6b). Below the concern floor
+            # a concern is gone. The customer's pull towards products and cash target follow.
+            ri = np.flatnonzero(resolved & kept)
+            rc, rj, rts = cust_b[ri], j[ri], ts_b[ri]
+            size = np.where(roles.holdable[rj], amount[ri] / np.maximum(aum[rc], 1.0), np.inf)  # inf: resolves
+            score = np.where(present[rc], fit.matrix[:, rj].T + pushed_from[rj], -np.inf)
+            top = np.argmax(score, axis=1) if len(ri) else np.zeros(0, dtype=int)
+            ok = np.isfinite(score[np.arange(len(ri)), top]) if len(ri) else np.zeros(0, dtype=bool)
+            ok &= ~(roles.cover[rj] & (top == prot_col)) & ~(roles.transfer[rj] & (top == away_col))  # below
+            done = [pd.DataFrame({"cust": rc[ok], "k": top[ok], "ts": rts[ok],
+                                  "drop": np.minimum(size[ok] / full_share[top[ok]], 1.0)})]
+            for a, b, jj, _ in fit.combos:
+                pair = (rj == jj) & present[rc, a] & present[rc, b]
+                for k in (a, b):
+                    sel = pair & (top != k)
+                    done.append(pd.DataFrame({"cust": rc[sel], "k": k, "ts": rts[sel],
+                                              "drop": np.minimum(size[sel] / full_share[k], 1.0)}))
+            cov = np.flatnonzero(kept & roles.cover[j] & present[cust_b, prot_col])
+            done.append(pd.DataFrame({"cust": cust_b[cov], "k": prot_col, "ts": ts_b[cov],
+                                      "drop": amount[cov] / np.maximum(income[cust_b[cov]], 1.0) / cover_slope}))
+            moved = np.flatnonzero(kept & roles.transfer[j] & present[cust_b, away_col])
+            before = held[cust_b[moved]] + amount[moved] + aum[cust_b[moved]]  # wealth here and elsewhere
+            done.append(pd.DataFrame({"cust": cust_b[moved], "k": away_col, "ts": ts_b[moved],
+                                      "drop": amount[moved] / np.maximum(before, 1.0) / away_slope}))
+            done = [x for x in done if len(x)]
+            if done:
+                ch = pd.concat(done, ignore_index=True).sort_values("ts", kind="stable")
+                ch = ch.groupby(["cust", "k", "ts"], as_index=False)["drop"].sum()
+                ch["cum"] = ch.groupby(["cust", "k"])["drop"].cumsum()
+                cu, kk = ch["cust"].to_numpy(), ch["k"].to_numpy()
+                level = np.maximum(c_now[cu, kk] - ch["cum"].to_numpy(), 0.0)
+                level = np.where(level < w.concern_floor, 0.0, level)
+                ch["intensity"] = level
+                changes.append(ch[["cust", "k", "ts", "intensity"]])
+                last = ch.groupby(["cust", "k"]).tail(1)
+                lc, lk = last["cust"].to_numpy(), last["k"].to_numpy()
+                c_now[lc, lk] = last["intensity"].to_numpy()
+                gone = ch[ch["intensity"] == 0].groupby(["cust", "k"], as_index=False)["ts"].min()
+                resolved_at[gone["cust"].to_numpy(), gone["k"].to_numpy()] = gone["ts"].to_numpy(dtype="datetime64[ns]")
+                present = c_now > 0
+                appeal, best = customer_fit(fit, c_now)
+                who_resp.fit = best
+                cash_target = planned_cash + _lerp(cfg, "idle_cash", c_now[:, idle_col])
+
         # 4. Early redemptions due this month.
         if early:
             queue = pd.concat(early, ignore_index=True)
@@ -443,6 +525,11 @@ def simulate_history(cfg: Config, streams: Streams, people: pd.DataFrame, intens
             log(pc, ts, lots["code"][sell], "sell", amt, chan)
             log(pc, ts + np.timedelta64(2, "m"), lots["code"][buy], "buy", amt, chan)
 
+        # 6b. Income refills part of any shortfall below the cash target.
+        top_up = np.minimum(pf.cash_topup.gap_share * np.maximum(cash_target * aum - cash, 0),
+                            pf.cash_topup.income_share * income / 12)
+        cash += top_up
+
         # 7. Month-end snapshots.
         holdings.append(_holdings(lots, end, people, cat))
         rules.append(_rule_inputs(cfg, lots, cash, end, people, cat, ff, sum_assured, no_nominee))
@@ -518,6 +605,9 @@ def simulate_history(cfg: Config, streams: Streams, people: pd.DataFrame, intens
         decisions=pd.concat(decisions, ignore_index=True) if decisions else pd.DataFrame(),
         maturity=mat_table,
         held_share=held_share,
+        resolved_at=resolved_at,
+        concern_changes=pd.concat(changes, ignore_index=True) if changes else pd.DataFrame(
+            {"cust": [], "k": [], "ts": pd.Series([], dtype="datetime64[ns]"), "intensity": []}),
         seen_noise=seen_noise,
         arms=arms,
     )

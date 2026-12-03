@@ -293,6 +293,11 @@ class Measure(_Strict):
     noise_sd: float = Field(ge=0)
 
 
+class CashTopupCfg(_Strict):
+    gap_share: Probability  # share of the shortfall below the cash target refilled each month
+    income_share: Probability  # at most this share of the month's income
+
+
 class PortfolioCfg(_Strict):
     positions: tuple[int, int]
     dirichlet_alpha: float = Field(gt=0)
@@ -300,6 +305,7 @@ class PortfolioCfg(_Strict):
     l1_mix: dict[str, dict[str, float]]
     redeploy_monthly: Pair
     redeploy_min_share: Probability
+    cash_topup: CashTopupCfg
     trade_size_share: Probability
     trade_redraws: int = Field(ge=0)
     tradable_types: list[Literal[PRODUCT_TYPES]]  # type: ignore[valid-type]
@@ -344,6 +350,7 @@ class TakeupProcessCfg(_Strict):
     redeemed_90d: Redeemed
     outcome_days: int = Field(gt=0)
     cover_years: Pair
+    resolve_full_share: dict[str, Annotated[float, Field(gt=0)]]  # concern -> share of AUM that lowers it by 1
 
 
 class MaturityContactCfg(_Strict):
@@ -810,6 +817,7 @@ class Config(_Strict):
         unknown("world.anxiety_state.event_tilt", w.anxiety_state.event_tilt, events)
         rp = w.response_process
         exactly("world.response_process.stage_engage", rp.stage_engage, stages)
+        exactly("world.takeup_process.resolve_full_share", w.takeup_process.resolve_full_share, concerns)
         exactly("world.response_process.stage_book", rp.stage_book, stages)
         ts = w.text_signals
         unknown("world.text_signals.asks", ts.asks, concerns)

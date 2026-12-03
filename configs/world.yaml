@@ -115,6 +115,7 @@ portfolio:
     trader:      {deposits: 0.05, fx: 0.10, metals: 0.10, bonds: 0.05, equities: 0.40, multi_asset: 0.05, structured: 0.25}
   redeploy_monthly: [0.05, 0.50]   # P(invest cash above plan this month) = a + b x self_direction
   redeploy_min_share: 0.02         # ignore cash above plan smaller than this share of AUM
+  cash_topup: {gap_share: 0.50, income_share: 1.00}  # each month, income refills this share of any shortfall below the cash target, at most this share of the month's income
   trade_size_share: 0.005          # one trade moves this share of tradable investments
   trade_redraws: 3                 # redraws when both legs of a trade pick the same position
   tradable_types: [etf, fund, bond]
@@ -156,6 +157,18 @@ takeup_process:                    # sales outside WoW: RM-led, self-directed in
   redeemed_90d: {resolved: 0.05, unresolved: 0.30}   # P(sold within 90 days)
   outcome_days: 90                 # resolved and held_90d are known this many days after the take-up
   cover_years: [3, 8]              # term life: cover taken up, in years of income (adds to sum_assured)
+  resolve_full_share:              # a kept, resolving take-up lowers its concern by amount / AUM / this (cover, referral and consolidation: fully),
+                                   # matched to how fast the concern's measured input moves (see measurement)
+    idle_cash: 0.25                # cash spent moves the cash share one for one; slope 0.25
+    concentration: 1.5             # buying elsewhere dilutes the top position by about a third of the amount; slope 0.50
+    risk_above_profile: 1.5        # a product about 1.5 risk points below the portfolio; slope 2.5
+    income_shortfall: 1.5          # a product about 2.5 points above the portfolio yield; slope 0.04
+    maturity_coming: 0.5
+    retirement_short: 0.5
+    protection_short: 2.0          # measured by cover, which kept term life adds directly; positions barely move it
+    currency_mismatch: 0.5
+    legacy_unplanned: 2.0          # measured by nominations, which a resolving referral records; positions barely move it
+    spread_across_banks: 0.5
 
 maturity_contact:                  # E7 outside the six logged months: RMs call some customers before a maturity
   rm_share: 0.50                   # P(the RM calls), customers with an RM
