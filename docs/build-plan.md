@@ -19,9 +19,9 @@ See `prompts/00-kickoff.md`.
 - [x] L1/L2/L3 shelf with weekly note launches; holdings and transactions over 3 years
 - Accept: `reports/m1_world.md` with distributions by segment
 ### M2 World: take-up, outcomes, events, decisions
-- [ ] Take-up from true fit (E1, E2), push bias (E3), type preference (E4); resolved and held-90d outcomes
-- [ ] App and avatar event streams from the true stage process (E6)
-- [ ] Six months of decisions with exploration, holdout, tracking IDs; responses with E7–E11
+- [x] Take-up from true fit (E1, E2), push bias (E3), type preference (E4); resolved and held-90d outcomes
+- [x] App and avatar event streams from the true stage process (E6)
+- [x] Six months of decisions with exploration, holdout, tracking IDs; responses with E7–E11
 - Accept: `reports/m2_truth.md` showing each planted effect in the randomized data
 ### M3 Steps 1–2: segmentation and goals
 - [ ] Gaussian mixture segmentation (k-means baseline); metrics and ARI vs truth

@@ -1,4 +1,4 @@
-"""The truth also sits in world.yaml: segment mix, traits, concern means, planted effects and the M1 mechanics.
+"""The truth also sits in world.yaml: segment mix, traits, concern means, planted effects and the M1–M2 mechanics.
 
 `test_truth_isolation.py` guards the truth tables. This test guards the same truth in the config: only
 the modules allowed to see truth may read those sections, so no model can learn from what was planted.
@@ -13,7 +13,8 @@ ROOT = pathlib.Path(__file__).parents[1] / "src" / "wow_hp"
 # Attribute or key access to a section that reveals how the truth was generated.
 TRUTH_SECTIONS = re.compile(
     r"(\.|\[[\"'])(planted_effects|segment_traits|segment_mix|concern_means|concern_noise_sd|concern_floor|"
-    r"population|measurement|portfolio|market)\b"
+    r"population|measurement|portfolio|market|true_fit|takeup_process|maturity_contact|held_away_process|"
+    r"stage_process|anxiety_state|response_process|profile_noise|text_signals)\b"
 )
 ALLOWED_PACKAGES = {"simulator"}
 ALLOWED_FILES = {

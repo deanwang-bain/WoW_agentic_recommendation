@@ -1,4 +1,4 @@
-"""Named random streams and the calendar.
+"""Named random streams and the calendar. All timestamps are nanosecond, whatever pandas defaults to.
 
 Each part of the world draws from its own stream, derived from the one seed in world.yaml and the stream's
 name. Adding a stream, or changing how many draws one part makes, never shifts the draws of another part,
@@ -26,11 +26,11 @@ class Streams:
 def month_ends(cfg: Config) -> pd.DatetimeIndex:
     """Month ends of the history: the dates of every monthly snapshot."""
     cal = cfg.world.calendar
-    return pd.date_range(pd.Timestamp(cal.start), periods=12 * cal.history_years, freq="ME")
+    return pd.date_range(pd.Timestamp(cal.start), periods=12 * cal.history_years, freq="ME").as_unit("ns")
 
 
 def history_start(cfg: Config) -> pd.Timestamp:
-    return pd.Timestamp(cfg.world.calendar.start)
+    return pd.Timestamp(cfg.world.calendar.start).as_unit("ns")
 
 
 def history_end(cfg: Config) -> pd.Timestamp:

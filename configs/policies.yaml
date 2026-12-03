@@ -26,3 +26,15 @@ logging:
   tracking_id: true                  # every decision carries an ID into RM brief and booking
 
 windows_days: {market_moving: 14, money_moving: 30, portfolio_health: 30, life_and_calendar: 90, execution: 7, quality: 90}
+
+logged_policy:                     # added in M2: logging_v1, the rule-based policy behind the six logged months
+  name: logging_v1
+  anchor_days: 7                   # an anchor event sets the rule-based stage for this many days; otherwise monitor_review
+  maturity_lead_days: {default: 5, explore: [1, 45]}   # exploration picks the lead uniformly, so timing (E7) can be measured
+  push_cap_arms: [1, 2, 3, 6]      # weekly push cap, randomized per customer, so fatigue (E10) can be measured
+  pushes_per_week: {market_moving: 0.4, portfolio_health: 0.3, money_moving: 0.3}   # while the trigger is live
+  falling_market_pushes_per_week: 1.0   # market_moving, in a month after equities fell by more than market_move
+  market_move: 0.03
+  in_app_per_week: 1               # in-app decisions: at most this many a week, at the first sessions of the week
+  in_app_window_days: 30           # outcome window for in-app decisions (no trigger type)
+  held_away_show: 0.30             # show consolidation when the visible held-away share is above this

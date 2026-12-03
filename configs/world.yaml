@@ -113,8 +113,6 @@ portfolio:
     planner:     {deposits: 0.15, fx: 0.15, metals: 0.05, bonds: 0.20, equities: 0.20, multi_asset: 0.20, structured: 0.05}
     preserver:   {deposits: 0.35, fx: 0.05, metals: 0.10, bonds: 0.30, equities: 0.05, multi_asset: 0.10, structured: 0.05}
     trader:      {deposits: 0.05, fx: 0.10, metals: 0.10, bonds: 0.05, equities: 0.40, multi_asset: 0.05, structured: 0.25}
-  rollover: 0.60                   # share of maturities rolled into the same product (no WoW contact in M1);
-                                   # the rest is paid to cash and reinvested towards the customer's target mix
   redeploy_monthly: [0.05, 0.50]   # P(invest cash above plan this month) = a + b x self_direction
   redeploy_min_share: 0.02         # ignore cash above plan smaller than this share of AUM
   trade_size_share: 0.005          # one trade moves this share of tradable investments
@@ -137,3 +135,119 @@ market:
                  balanced_fund: 0.025, cp_note: 0.020, autocall_note: 0.080, retirement_plan: 0.030}
   cash_yield: 0.005
   drawdown_threshold: 0.10         # E8: an equity drawdown beyond this can make anxiety-prone customers anxious (from M2)
+
+# ---------------------------------------------------------------------------------------------------------------
+# Added in M2: take-up, outcomes, stages, events and responses. World mechanics, not planted effects: they set
+# how the planted effects play out. Truth-revealing, so only simulator/ and the truth check read them.
+true_fit:                          # E1: true concern-to-product fit, written to truth_effects
+  expert: [0.55, 0.75]             # uniform: each expert link in products.yaml
+  secondary_per_concern: 2         # links the expert model does not know; never a pushed product (E3) or a service
+  secondary: [0.30, 0.50]
+  background: 0.02                 # every other concern-product pair
+
+takeup_process:                    # sales outside WoW: RM-led, self-directed in the app, and pushed (E3)
+  rm_sale_per_contact: 0.05        # P(an RM contact ends in a sale driven by the customer's concerns)
+  rm_redeploy_per_contact: 0.30    # P(an RM contact puts cash above plan back to work, towards the target mix)
+  app_monthly: 0.08                # P(a self-directed take-up in a month) = this x self_direction
+  type_preference: 1.8             # E4: weight on the preferred product types; yield seekers: yield_taste above the median
+  amount_share: [0.03, 0.12]       # amount as a share of AUM (uniform), at least the minimum ticket; paid from cash
+  house_preferred_weight: 2.0      # within an L2, a house-preferred SKU is taken up this many times as often
+  resolve: [0.15, 0.90]            # P(resolved) = a + b x fit of the product to the customer's concerns, E2 included
+  redeemed_90d: {resolved: 0.05, unresolved: 0.30}   # P(sold within 90 days)
+  outcome_days: 90                 # resolved and held_90d are known this many days after the take-up
+  cover_years: [3, 8]              # term life: cover taken up, in years of income (adds to sum_assured)
+
+maturity_contact:                  # E7 outside the six logged months: RMs call some customers before a maturity
+  rm_share: 0.50                   # P(the RM calls), customers with an RM
+  lead_days: [1, 45]               # uniform
+  under_days: 7                    # E7: push_under_7d_uplift below this lead
+  best_days: [25, 35]              # E7: push_25_35d_uplift inside this window; linear in between
+  fade_days: 60                    # past the window the uplift falls linearly to the under-7-day value at this lead
+
+held_away_process:                 # E11: wealth at other banks
+  share: [0.05, 0.60]              # true share of total wealth held away = a + b x spread_across_banks, plus noise
+  noise_sd: 0.05
+  observed_noise_sd: 0.03          # profile_features.held_away_share, with data-sharing consent only
+  moved_share: [0.30, 0.70]        # share of held-away wealth moved in when consolidation is taken up
+
+stage_process:                     # E6: one true stage per customer per day; app and avatar events come from it
+  session_multiplier: {monitor_review: 0.6, plan: 1.2, understand: 1.3, optimize: 1.5, transact: 2.0}  # scaled so app_sessions_week holds on average
+  extra_events_per_session: 1.0    # Poisson, after the first event
+  avatar_share: 0.25               # share of sessions with the avatar; asks there carry text
+  idle_event: idle_7d              # logged after every idle_days without a session; not emitted in sessions
+  idle_days: 7
+  emissions:                       # P(event | true stage), for events within a session
+    monitor_review: {open_overview: 0.40, open_alert: 0.20, read_house_view: 0.12, ask_why_moved: 0.05, view_exposure: 0.05, ask_cash: 0.04,
+                     compare_products: 0.03, use_goal_planner: 0.02, ask_education_ret: 0.02, open_order_ticket: 0.03, request_rm: 0.03, submit_order: 0.01}
+    plan:           {open_overview: 0.10, open_alert: 0.03, read_house_view: 0.05, ask_why_moved: 0.02, view_exposure: 0.05, ask_cash: 0.08,
+                     compare_products: 0.05, use_goal_planner: 0.30, ask_education_ret: 0.20, open_order_ticket: 0.02, request_rm: 0.09, submit_order: 0.01}
+    understand:     {open_overview: 0.15, open_alert: 0.10, read_house_view: 0.20, ask_why_moved: 0.22, view_exposure: 0.18, ask_cash: 0.04,
+                     compare_products: 0.04, use_goal_planner: 0.01, ask_education_ret: 0.01, open_order_ticket: 0.02, request_rm: 0.02, submit_order: 0.01}
+    optimize:       {open_overview: 0.08, open_alert: 0.02, read_house_view: 0.12, ask_why_moved: 0.03, view_exposure: 0.10, ask_cash: 0.15,
+                     compare_products: 0.30, use_goal_planner: 0.02, ask_education_ret: 0.02, open_order_ticket: 0.10, request_rm: 0.05, submit_order: 0.01}
+    transact:       {open_overview: 0.05, open_alert: 0.02, read_house_view: 0.03, ask_why_moved: 0.01, view_exposure: 0.03, ask_cash: 0.03,
+                     compare_products: 0.08, use_goal_planner: 0.01, ask_education_ret: 0.01, open_order_ticket: 0.30, request_rm: 0.08, submit_order: 0.35}
+
+anxiety_state:                     # E8: anxious_after_drawdown
+  scale: 1.5                       # P(anxious next month | equities fell this month and sit beyond drawdown_threshold) = anxiety_baseline x scale
+  session_multiplier: 1.5
+  event_tilt: {open_alert: 3.0, ask_why_moved: 3.0, open_overview: 1.5}   # anxious sessions show these more often
+
+response_process:                  # how customers respond to WoW decisions in the six logged months
+  open_push: [0.25, 0.40]          # P(opened) = a + b x self_direction
+  open_rm_brief: 0.80              # P(the RM follows up a brief)
+  engage: 0.40                     # P(engaged | opened), times the stage multiplier
+  book: [0.03, 0.40]               # P(booked | engaged) = a + b x fit, times the stage multiplier and E4
+  execute: 0.30                    # P(booked | engaged) for an execution nudge without a product
+  stage_engage: {monitor_review: 0.6, plan: 1.0, understand: 0.9, optimize: 1.4, transact: 1.6}
+  stage_book: {monitor_review: 0.5, plan: 0.8, understand: 0.7, optimize: 1.3, transact: 1.8}
+  app_booking_days: [0, 3]         # lag of a booking made in the app; E9 sets the RM lag
+  opt_out_weekly: 0.001            # base P(opting out of pushes) in a week with a delivered push, before E10
+  consolidation_base: 0.01         # P(booked | delivered) for consolidation before E11
+
+profile_noise:
+  family_spend_sd: 0.02            # month-to-month noise on the observed family spend share
+
+text_signals:                      # what customers say to the avatar and what RMs write down
+  ask_signal: 0.70                 # P(an ask names a true concern, when the customer has one that fits the ask)
+  note_share: 0.50                 # P(an RM contact leaves a note)
+  note_signal: 0.60                # P(a note names a true concern)
+  asks:                            # concern -> the ask it comes up in, and what the customer says
+    idle_cash: {event: ask_cash, texts: ["I have a lot of cash sitting in my account doing nothing. What can I do with it?",
+                                         "Is it worth keeping this much in my savings account?"]}
+    maturity_coming: {event: ask_cash, texts: ["My fixed deposit matures soon. What are my options?",
+                                               "What should I do with the money when my deposit matures?"]}
+    income_shortfall: {event: ask_cash, texts: ["I need more regular income from my investments. What pays out monthly?",
+                                                "My portfolio does not give me enough to live on each month."]}
+    spread_across_banks: {event: ask_cash, texts: ["I keep savings at two other banks. Can I see everything in one place?",
+                                                   "How do I move money from my other bank accounts here?"]}
+    concentration: {event: ask_why_moved, texts: ["Why did my portfolio drop so much this week? Most of it is in tech.",
+                                                  "One of my holdings is a huge part of my portfolio now. Is that a problem?"]}
+    risk_above_profile: {event: ask_why_moved, texts: ["My portfolio swings much more than I expected. Why?",
+                                                       "Am I taking more risk than I signed up for?"]}
+    currency_mismatch: {event: ask_education_ret, texts: ["My daughter starts university in Australia in two years. How do I prepare for the fees?",
+                                                          "We will pay school fees in pounds. Should I hold some in that currency?"]}
+    retirement_short: {event: ask_education_ret, texts: ["Will I have enough to retire at 62?",
+                                                         "How much more should I save each month for retirement?"]}
+    protection_short: {event: request_rm, texts: ["I would like to review my life cover now that we have a baby.",
+                                                  "Can someone check whether my family is covered if something happens to me?"]}
+    legacy_unplanned: {event: request_rm, texts: ["I want my children to inherit smoothly. Can we talk about a will or a trust?",
+                                                  "Who should I name as beneficiary on my accounts?"]}
+  generic_asks:
+    ask_cash: ["How do I transfer money to my other account?", "What is my available balance?"]
+    ask_why_moved: ["Why did the markets fall today?", "What moved my portfolio this week?"]
+    ask_education_ret: ["How does the goal planner work?", "Can I change my savings goal?"]
+    request_rm: ["Please ask my RM to call me.", "Can I book a meeting with my RM?"]
+  notes:                           # concern -> what an RM writes after a call
+    idle_cash: ["Large cash balance building up; customer open to putting some to work."]
+    maturity_coming: ["Deposit maturing next quarter; wants to discuss options before then."]
+    income_shortfall: ["Looking for more regular income; current payouts do not cover monthly needs."]
+    spread_across_banks: ["Mentions savings held at two other banks; open to bringing them over."]
+    concentration: ["Large single position; customer aware but reluctant to trim."]
+    risk_above_profile: ["Customer uneasy with recent swings; portfolio may be riskier than intended."]
+    currency_mismatch: ["Child going overseas for university; fees will be in a foreign currency."]
+    retirement_short: ["Worried savings may not last through retirement; wants a plan."]
+    protection_short: ["Young family; current life cover looks low against income."]
+    legacy_unplanned: ["No will or nominations in place; wants to discuss passing on wealth."]
+  generic_notes: ["Routine review call; no changes requested.", "Annual check-in; customer happy with current holdings.",
+                  "Discussed market outlook; no action."]

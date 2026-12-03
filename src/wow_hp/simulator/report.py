@@ -151,8 +151,9 @@ def world_report(world) -> Path:
         add(table(mix.div(mix.sum(axis=1), axis=0).loc[segs]) + "\n")
     last_h = h.holdings[h.holdings["as_of"] == last]
     add("- **Cash builds up for customers who rarely invest themselves** (delegators, preservers, planners): "
-        f"{1 - w.portfolio.rollover:.0%} of maturities are paid to cash, and only self-directed customers put it "
-        "back to work quickly. M1 has no RM or WoW contact; M2's RM-led history and logged decisions act on it.")
+        f"without a contact {1 - w.planted_effects.E7_maturity_timing.base_reinvest_no_contact:.0%} of maturities "
+        "are paid to cash, and only self-directed customers or an RM at a contact put it back to work (E7, "
+        "see reports/m2_truth.md).")
     add(f"- Products held at the end: median {last_h.groupby('customer_id').size().median():.0f} per customer.")
     ft = list(w.shelf.tenor_months)
     cr_last = h.concerns_rule[h.concerns_rule["as_of"] == last].set_index("customer_id")
@@ -220,10 +221,12 @@ def _choices(lines: list[str], cfg: Config, base_rate: float) -> None:
         f"(products sharing an `adds_to`) over total AUM including cash. Product types "
         f"{' and '.join(pf.concentration_excludes)} are excluded, as they carry no market exposure.")
     add(f"3. **Fixed-term products** ({', '.join(w.shelf.tenor_months)}) accrue their yield and do not follow "
-        f"the market path. At maturity {pf.rollover:.0%} roll into a fresh term (for notes, the latest launch); "
-        "the rest is paid to cash.")
+        f"the market path. At maturity they roll into a fresh term (for notes, the latest launch) with the E7 "
+        f"reinvest rate: {w.planted_effects.E7_maturity_timing.base_reinvest_no_contact:.0%} without a contact, more "
+        "with an RM call or a WoW reminder at a good lead; the rest is paid to cash.")
     add(f"4. **Idle cash is put back to work** each month with probability {pf.redeploy_monthly[0]} + "
-        f"{pf.redeploy_monthly[1]} x self-direction, towards the customer's own target mix.")
+        f"{pf.redeploy_monthly[1]} x self-direction, or by the RM at a contact "
+        f"({w.takeup_process.rm_redeploy_per_contact:.0%} of contacts), towards the customer's own target mix.")
     add("5. **Trades are switches** between two different tradable positions, value-weighted on both legs with "
         "a symmetric cap, so trading reshuffles a portfolio without pulling it towards equal weights.")
     add("6. **Fact-find visibility:** `planned_cash_share` and `stated_income_need` appear in `concerns_rule` "

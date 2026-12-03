@@ -1,8 +1,7 @@
-"""Portfolios: starting holdings, then every month of the history.
+"""Portfolios: the product catalogue, starting holdings and the month-end snapshots.
 
-Each month: market returns; maturities (rolled into the same product or left as cash); cash above plan
-redeployed by the customer; trades between tradable positions. Month-end snapshots give the holdings
-table and the inputs the concern rules read (`concerns_rule`).
+`history.py` runs the months: market returns, maturities, sales, WoW decisions, redeployed cash and trades.
+Month-end snapshots give the holdings table and the inputs the concern rules read (`concerns_rule`).
 
 How true concerns show up in what the bank can measure (world.yaml: measurement):
 - idle cash: cash share sits above the customer's plan by a + b x intensity;
@@ -11,31 +10,20 @@ How true concerns show up in what the bank can measure (world.yaml: measurement)
 - risk above profile: the risk profile on file sits below portfolio risk by a + b x intensity;
 - income shortfall: the income need on file sits above portfolio yield by a + b x intensity.
 The plan and the income need are on file only after the customer's fact-find.
-
-No WoW decisions or take-up happen here; M2 adds them as further flows in the same loop.
 """
 
 from __future__ import annotations
-
-from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 
 from wow_hp.config import Config
 from wow_hp.simulator.shelf import Shelf
-from wow_hp.simulator.streams import Streams, month_ends
+from wow_hp.simulator.streams import Streams
+from wow_hp.simulator.strings import ids, take
 
 DAY = np.timedelta64(1, "D")
 MONTH_DAYS = 30.44
-
-
-@dataclass
-class History:
-    holdings: pd.DataFrame
-    transactions: pd.DataFrame
-    concerns_rule: pd.DataFrame
-    returns: pd.DataFrame
 
 
 class _Catalogue:
@@ -72,6 +60,7 @@ class _Catalogue:
         self.tenor_range = w.shelf.tenor_months
         # Where cash goes when a customer has nothing suitable to add to: the lowest-risk tradable SKU.
         house = l3["house_preferred"].to_numpy(dtype=bool)
+        self.house = house
         open_ = np.flatnonzero(self.standing & self.tradable)
         self.default_code = int(open_[np.lexsort((self.min_ticket[open_], ~house[open_], self.risk[open_]))[0]])
         # The SKU a customer gets when opening a product: house-preferred standing SKU first, then cheapest.
@@ -233,159 +222,30 @@ def _start(cfg: Config, streams: Streams, people: pd.DataFrame, c: pd.DataFrame,
     return lots, cash, target
 
 
-def simulate_portfolios(cfg: Config, streams: Streams, people: pd.DataFrame, intensity: pd.DataFrame,
-                        shelf: Shelf, returns: pd.DataFrame) -> History:
-    pf, w = cfg.world.portfolio, cfg.world
-    cat = _Catalogue(cfg, shelf)
-    ends = month_ends(cfg)
-    start = pd.Timestamp(cfg.world.calendar.start)
-    c = intensity.reset_index(drop=True)
-    lots, cash, target = _start(cfg, streams, people, c, cat, start)
-    n = len(people)
-    rng = streams("portfolio_months")
-
-    self_dir = people["self_direction"].to_numpy()
-    has_rm = people["rm_id"].notna().to_numpy()
-    trades_rate = people["trades_per_month"].to_numpy()
-    cash_target = people["cash_target_share"].to_numpy()
-    r_a, r_b = pf.redeploy_monthly
-    p_redeploy = np.clip(r_a + r_b * self_dir, 0, 1)
-    ff = people["fact_find_date"].to_numpy(dtype="datetime64[ns]")
-
-    txns: list[dict[str, np.ndarray]] = []
-    holdings: list[pd.DataFrame] = []
-    rules: list[pd.DataFrame] = []
-
-    def channel(who: np.ndarray) -> np.ndarray:
-        app = rng.random(len(who)) < self_dir[who]
-        return np.where(app | ~has_rm[who], "app", "rm")
-
-    def log(who: np.ndarray, ts: np.ndarray, code: np.ndarray, side: str, amount: np.ndarray, chan) -> None:
-        if len(who):
-            txns.append({"cust": who, "ts": ts, "code": code, "side": np.full(len(who), side, dtype=object),
-                         "amount": amount, "channel": np.broadcast_to(np.asarray(chan, dtype=object), len(who))})
-
-    month_start = start
-    for m, end in enumerate(ends):
-        span = (end - month_start).days + 1
-
-        def when(k: int, base: pd.Timestamp = month_start, days: int = span) -> np.ndarray:
-            offset = rng.integers(0, days, k) * DAY + rng.integers(8 * 60, 21 * 60, k) * np.timedelta64(1, "m")
-            return np.datetime64(base) + offset.astype("timedelta64[ns]")
-
-        # 1. Market returns for market-priced positions; fixed-term products accrue their yield to maturity.
-        r = returns.iloc[m].reindex(cat.l1[lots["code"]]).to_numpy()
-        growth = np.where(cat.fixed_term[lots["code"]], cat.yield_[lots["code"]] / 12, r)
-        lots["value"] = lots["value"] * (1 + growth)
-        cash = cash * (1 + w.market.cash_yield / 12)
-
-        # 2. Maturities: rolled into the same product (the latest note for notes) or paid to cash.
-        due = ~np.isnat(lots["maturity"]) & (lots["maturity"] <= np.datetime64(end))
-        if due.any():
-            who, code, amt, mat = lots["cust"][due], lots["code"][due], lots["value"][due], lots["maturity"][due]
-            log(who, mat, code, "maturity", amt, "auto")
-            roll = rng.random(len(who)) < pf.rollover
-            new_code, new_mat = _fresh_term(cat, code[roll], mat[roll], rng)
-            log(who[roll], mat[roll] + np.timedelta64(1, "m"), new_code, "buy", amt[roll], "auto")
-            np.add.at(cash, who[~roll], amt[~roll])
-            lots = {k: v[~due] for k, v in lots.items()}
-            lots = _append(lots, who[roll], new_code, amt[roll], new_mat)
-
-        lots = _by_customer(lots)
-        aum = cash + np.bincount(lots["cust"], weights=lots["value"], minlength=n)
-
-        # 3. Cash above plan: some customers invest it themselves, into the product furthest below their
-        #    target mix. A fixed-term product opens a new term; anything else tops up the position held.
-        excess = cash - cash_target * aum
-        go = np.flatnonzero((excess > pf.redeploy_min_share * aum) & (rng.random(n) < p_redeploy))
-        if len(go):
-            amt, ts = excess[go], when(len(go))
-            held = cat.l2_index[lots["code"]]
-            mine = held >= 0
-            current = np.zeros_like(target)
-            np.add.at(current, (lots["cust"][mine], held[mine]), lots["value"][mine])
-            gap = target[go] * (current[go].sum(axis=1) + amt)[:, None] - current[go]
-            ok = (cat.l2_cheapest[None, :] <= amt[:, None]) & (target[go] > 0)
-            j = np.argmax(np.where(ok, gap, -np.inf), axis=1)
-            j = np.where(ok.any(axis=1), j, cat.l2_index[cat.default_code])
-            term = cat.l2_fixed_term[j]
-            new_code, new_mat = _fresh_term(cat, cat.l2_default[j[term]], ts[term], rng)
-            log(go[term], ts[term], new_code, "buy", amt[term], channel(go[term]))
-            lots = _append(lots, go[term], new_code, amt[term], new_mat)
-            # Top up the largest lot of that product, or open one with its default SKU.
-            rest = np.flatnonzero(~term)
-            frame = pd.DataFrame({"cust": lots["cust"], "l2i": cat.l2_index[lots["code"]], "value": lots["value"],
-                                  "row": np.arange(len(lots["cust"]))})
-            frame = frame[(frame["l2i"] >= 0) & ~cat.fixed_term[lots["code"]]]
-            largest = frame.sort_values("value").drop_duplicates(["cust", "l2i"], keep="last")
-            key = pd.MultiIndex.from_arrays([largest["cust"], largest["l2i"]])
-            found = pd.Series(largest["row"].to_numpy(), index=key).reindex(
-                pd.MultiIndex.from_arrays([go[rest], j[rest]])).to_numpy()
-            has = ~np.isnan(found)
-            rows = found[has].astype(int)
-            np.add.at(lots["value"], rows, amt[rest][has])
-            log(go[rest][has], ts[rest][has], lots["code"][rows], "buy", amt[rest][has], channel(go[rest][has]))
-            fresh = rest[~has]
-            if len(fresh):
-                code = cat.l2_default[j[fresh]]
-                log(go[fresh], ts[fresh], code, "buy", amt[fresh], channel(go[fresh]))
-                lots = _append(lots, go[fresh], code, amt[fresh], _no_maturity(len(fresh)))
-            lots = _by_customer(lots)
-            cash[go] -= amt
-
-        # 4. Trades: switches between two different tradable positions, value-weighted on both sides.
-        trad = np.flatnonzero(cat.tradable[lots["code"]] & (lots["value"] > 0))
-        t_cust = lots["cust"][trad]
-        n_trad = np.bincount(t_cust, minlength=n)
-        n_tr = np.where(n_trad >= 2, rng.poisson(trades_rate), 0)
-        pairs = n_tr // 2 + ((n_tr % 2 == 1) & (rng.random(n) < 0.5))  # a switch is two trades
-        pc = np.repeat(np.arange(n), pairs)
-        if len(pc):
-            weights = lots["value"][trad]
-            sell = _pick_within(t_cust, weights, pc, rng)
-            buy = _pick_within(t_cust, weights, pc, rng)
-            for _ in range(pf.trade_redraws):  # redraw the buy leg when it hits the sell leg
-                same = np.flatnonzero(buy == sell)
-                if not len(same):
-                    break
-                buy[same] = _pick_within(t_cust, weights, pc[same], rng)
-            ok = buy != sell  # given two different positions, both legs are symmetric: no drift in the mix
-            pc, sell, buy = pc[ok], trad[sell[ok]], trad[buy[ok]]
-            invested = np.bincount(t_cust, weights=weights, minlength=n)
-            # The cap is symmetric in the two legs, so trades reshuffle without pulling weights to even.
-            cap = np.minimum(lots["value"][sell], lots["value"][buy]) / (2 * pairs[pc])
-            amt = np.minimum(pf.trade_size_share * invested[pc], cap)
-            np.subtract.at(lots["value"], sell, amt)
-            np.add.at(lots["value"], buy, amt)
-            ts = when(len(pc))
-            chan = channel(pc)
-            log(pc, ts, lots["code"][sell], "sell", amt, chan)
-            log(pc, ts + np.timedelta64(2, "m"), lots["code"][buy], "buy", amt, chan)
-
-        # 5. Month-end snapshot.
-        holdings.append(_holdings(lots, end, people, cat))
-        rules.append(_rule_inputs(cfg, lots, cash, end, people, cat, ff))
-        month_start = end + pd.Timedelta(days=1)
-
-    return History(
-        holdings=pd.concat(holdings, ignore_index=True),
-        transactions=_transactions(txns, people, cat),
-        concerns_rule=pd.concat(rules, ignore_index=True),
-        returns=returns,
-    )
-
-
 def _no_maturity(k: int) -> np.ndarray:
     return np.full(k, np.datetime64("NaT", "ns"), dtype="datetime64[ns]")
 
 
+class LotIds:
+    """Every lot gets an id, so a take-up can be found again (early redemption, maturity reminders)."""
+
+    def __init__(self) -> None:
+        self.next = 0
+
+    def new(self, k: int) -> np.ndarray:
+        out = np.arange(self.next, self.next + k, dtype=np.int64)
+        self.next += k
+        return out
+
+
 def _append(lots: dict[str, np.ndarray], who: np.ndarray, code: np.ndarray, value: np.ndarray,
-            maturity: np.ndarray) -> dict[str, np.ndarray]:
+            maturity: np.ndarray, lot: np.ndarray) -> dict[str, np.ndarray]:
     return {
         "cust": np.concatenate([lots["cust"], who]),
         "code": np.concatenate([lots["code"], code]),
         "value": np.concatenate([lots["value"], value]),
         "maturity": np.concatenate([lots["maturity"], maturity.astype("datetime64[ns]")]),
+        "lot": np.concatenate([lots["lot"], lot]),
     }
 
 
@@ -421,6 +281,7 @@ def _holdings(lots: dict[str, np.ndarray], end: pd.Timestamp, people: pd.DataFra
     g = df.groupby(["cust", "code"], sort=True).agg(value_sgd=("value_sgd", "sum"),
                                                      maturity_date=("maturity_date", "min")).reset_index()
     return pd.DataFrame({
+        "cust": g["cust"].to_numpy(),
         "customer_id": people["customer_id"].to_numpy()[g["cust"]],
         "as_of": end,
         "l3": cat.ids[g["code"]],
@@ -431,7 +292,8 @@ def _holdings(lots: dict[str, np.ndarray], end: pd.Timestamp, people: pd.DataFra
 
 
 def _rule_inputs(cfg: Config, lots: dict[str, np.ndarray], cash: np.ndarray, end: pd.Timestamp,
-                 people: pd.DataFrame, cat: _Catalogue, fact_find: np.ndarray) -> pd.DataFrame:
+                 people: pd.DataFrame, cat: _Catalogue, fact_find: np.ndarray, sum_assured: np.ndarray,
+                 no_nominee: np.ndarray) -> pd.DataFrame:
     n = len(people)
     cust, code, value = lots["cust"], lots["code"], lots["value"]
     held = np.bincount(cust, weights=value, minlength=n)
@@ -464,8 +326,8 @@ def _rule_inputs(cfg: Config, lots: dict[str, np.ndarray], cash: np.ndarray, end
         "portfolio_yield": np.maximum(income / aum, 0),
         "stated_income_need": np.where(on_file, people["income_need_true"], np.nan),
         "maturing_90d": maturing.round(2),
-        "sum_assured": people["sum_assured"].round(2).to_numpy(),
-        "no_nominee_or_trust": people["no_nominee_or_trust"].to_numpy(),
+        "sum_assured": sum_assured.round(2),
+        "no_nominee_or_trust": no_nominee.copy(),
     })
 
 
@@ -473,13 +335,14 @@ def _transactions(txns: list[dict[str, np.ndarray]], people: pd.DataFrame, cat: 
     df = pd.concat([pd.DataFrame(t) for t in txns], ignore_index=True)
     df = df.sort_values(["ts", "cust", "code"], kind="stable").reset_index(drop=True)
     return pd.DataFrame({
-        "txn_id": [f"T{i:08d}" for i in range(1, len(df) + 1)],
-        "customer_id": people["customer_id"].to_numpy()[df["cust"]],
+        "cust": df["cust"].to_numpy(),
+        "txn_id": ids("T", np.arange(1, len(df) + 1), 8),
+        "customer_id": take(people["customer_id"].to_numpy(), df["cust"].to_numpy()),
         "ts": df["ts"],
         "l3": cat.ids[df["code"]],
         "l2": cat.l2[df["code"]],
         "side": df["side"],
         "amount_sgd": df["amount"].round(2),
         "channel": df["channel"],
-        "tracking_id": None,
+        "tracking_id": df.get("tracking"),
     })

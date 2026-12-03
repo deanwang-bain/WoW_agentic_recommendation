@@ -1,4 +1,4 @@
-"""M1: a small world is deterministic, matches its contracts and holds the planted structure."""
+"""M1–M2: a small world is deterministic, matches its contracts and holds the planted structure."""
 
 from __future__ import annotations
 
@@ -42,13 +42,16 @@ def test_other_seed_other_world(small_cfg: Config, world) -> None:
 
 def test_written_tables_match_contracts(tmp_root: Path, small_cfg: Config) -> None:
     make_world(small_cfg, log=lambda _msg: None)
-    for name in ["products_l1", "products_l2", "products_l3", "customers", "stated_goals", "concerns_rule",
-                 "holdings", "transactions"]:
+    for name in contracts.observable_schemas(small_cfg):
         df = contracts.read(name, cfg=small_cfg)
         contracts.validate(name, df, cfg=small_cfg)
-    for name in ["truth_customers", "truth_concerns", "truth_goals"]:
+        assert len(df), name
+    for name in ["truth_customers", "truth_concerns", "truth_goals", "truth_stages", "truth_effects"]:
         assert truth_path(name).exists()
     assert (tmp_root / "reports" / "m1_world.md").exists()
+    m2 = (tmp_root / "reports" / "m2_truth.md").read_text(encoding="utf-8")
+    assert "Illustrative, synthetic data" in m2
+    assert all(f"### E{i} " in m2 for i in range(1, 12))
     # Tests are not allowed to read truth: the guard holds at runtime too.
     with pytest.raises(TruthAccessError):
         read_truth("truth_customers")

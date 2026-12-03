@@ -298,7 +298,6 @@ class PortfolioCfg(_Strict):
     dirichlet_alpha: float = Field(gt=0)
     retirement_plan_share: Probability
     l1_mix: dict[str, dict[str, float]]
-    rollover: Probability
     redeploy_monthly: Pair
     redeploy_min_share: Probability
     trade_size_share: Probability
@@ -319,6 +318,101 @@ class MarketCfg(_Strict):
     income_yield: dict[str, float]  # L2 -> annual yield
     cash_yield: float
     drawdown_threshold: Probability
+
+
+# M2 world mechanics: take-up, outcomes, stages, events and responses.
+class TrueFitCfg(_Strict):
+    expert: Pair
+    secondary_per_concern: int = Field(ge=0)
+    secondary: Pair
+    background: Probability
+
+
+class Redeemed(_Strict):
+    resolved: Probability
+    unresolved: Probability
+
+
+class TakeupProcessCfg(_Strict):
+    rm_sale_per_contact: Probability
+    rm_redeploy_per_contact: Probability
+    app_monthly: Probability
+    type_preference: float = Field(ge=1)
+    amount_share: Pair
+    house_preferred_weight: float = Field(gt=0)
+    resolve: Pair
+    redeemed_90d: Redeemed
+    outcome_days: int = Field(gt=0)
+    cover_years: Pair
+
+
+class MaturityContactCfg(_Strict):
+    rm_share: Probability
+    lead_days: tuple[int, int]
+    under_days: int = Field(gt=0)
+    best_days: tuple[int, int]
+    fade_days: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _order(self) -> MaturityContactCfg:
+        if not self.under_days <= self.best_days[0] <= self.best_days[1] <= self.fade_days:
+            raise ValueError("maturity_contact needs under_days <= best_days <= fade_days")
+        _range(self.lead_days, "maturity_contact.lead_days", low=0)
+        return self
+
+
+class HeldAwayProcessCfg(_Strict):
+    share: Pair
+    noise_sd: float = Field(ge=0)
+    observed_noise_sd: float = Field(ge=0)
+    moved_share: Pair
+
+
+class StageProcessCfg(_Strict):
+    session_multiplier: dict[str, Annotated[float, Field(gt=0)]]
+    extra_events_per_session: float = Field(ge=0)
+    avatar_share: Probability
+    idle_event: str
+    idle_days: int = Field(gt=0)
+    emissions: dict[str, dict[str, Probability]]  # stage -> event -> P(event | stage)
+
+
+class AnxietyStateCfg(_Strict):
+    scale: float = Field(ge=0)
+    session_multiplier: float = Field(gt=0)
+    event_tilt: dict[str, Annotated[float, Field(gt=0)]]
+
+
+class ResponseProcessCfg(_Strict):
+    open_push: Pair
+    open_rm_brief: Probability
+    engage: Probability
+    book: Pair
+    execute: Probability
+    stage_engage: dict[str, Annotated[float, Field(ge=0)]]
+    stage_book: dict[str, Annotated[float, Field(ge=0)]]
+    app_booking_days: tuple[int, int]
+    opt_out_weekly: Probability
+    consolidation_base: Probability
+
+
+class ProfileNoiseCfg(_Strict):
+    family_spend_sd: float = Field(ge=0)
+
+
+class Ask(_Strict):
+    event: str
+    texts: list[str] = Field(min_length=1)
+
+
+class TextSignalsCfg(_Strict):
+    ask_signal: Probability
+    note_share: Probability
+    note_signal: Probability
+    asks: dict[str, Ask]  # concern -> the ask it comes up in
+    generic_asks: dict[str, list[str]]  # event -> texts that name no concern
+    notes: dict[str, list[str]]  # concern -> RM note texts
+    generic_notes: list[str] = Field(min_length=1)
 
 
 # Planted effects: one model per effect, so a renamed or mistyped parameter fails at load time.
@@ -433,6 +527,15 @@ class World(_Strict):
     measurement: dict[str, Measure]  # concern -> how its measurable input responds
     portfolio: PortfolioCfg
     market: MarketCfg
+    true_fit: TrueFitCfg
+    takeup_process: TakeupProcessCfg
+    maturity_contact: MaturityContactCfg
+    held_away_process: HeldAwayProcessCfg
+    stage_process: StageProcessCfg
+    anxiety_state: AnxietyStateCfg
+    response_process: ResponseProcessCfg
+    profile_noise: ProfileNoiseCfg
+    text_signals: TextSignalsCfg
 
     @field_validator("segment_mix")
     @classmethod
@@ -492,6 +595,26 @@ class Logging(_Strict):
     tracking_id: bool
 
 
+class LeadDays(_Strict):
+    default: int = Field(gt=0)
+    explore: tuple[int, int]
+
+
+class LoggedPolicy(_Strict):
+    """logging_v1: the rule-based policy that produced the six logged months (added in M2)."""
+
+    name: str
+    anchor_days: int = Field(gt=0)
+    maturity_lead_days: LeadDays
+    push_cap_arms: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
+    pushes_per_week: dict[str, Annotated[float, Field(ge=0)]]  # trigger type -> rate while live
+    falling_market_pushes_per_week: float = Field(ge=0)
+    market_move: float = Field(gt=0)
+    in_app_per_week: int = Field(ge=0)
+    in_app_window_days: int = Field(gt=0)
+    held_away_show: float = Field(ge=0, le=1)
+
+
 class Policies(_Strict):
     suitability: Suitability
     concentration_limit: float = Field(gt=0, le=1)
@@ -502,6 +625,7 @@ class Policies(_Strict):
     pushes: Pushes
     logging: Logging
     windows_days: dict[str, int]
+    logged_policy: LoggedPolicy
 
 
 # ------------------------------------------------------------------ models.yaml
@@ -674,6 +798,29 @@ class Config(_Strict):
         held_l1 = {x.l1 for x in pr.l2 if x.type != "service"}
         exactly("world.market.monthly_return", w.market.monthly_return, held_l1)
         unknown("world.market.income_yield", w.market.income_yield, l2)
+        events = set(tx.event_ids)
+        sp = w.stage_process
+        unknown("world.stage_process.idle_event", {sp.idle_event}, events)
+        exactly("world.stage_process.session_multiplier", sp.session_multiplier, stages)
+        exactly("world.stage_process.emissions", sp.emissions, stages)
+        for s, row in sp.emissions.items():
+            unknown(f"world.stage_process.emissions.{s}", row, events - {sp.idle_event})
+            if abs(sum(row.values()) - 1) > _TOL:
+                errors.append(f"world.stage_process.emissions.{s}: must sum to 1")
+        unknown("world.anxiety_state.event_tilt", w.anxiety_state.event_tilt, events)
+        rp = w.response_process
+        exactly("world.response_process.stage_engage", rp.stage_engage, stages)
+        exactly("world.response_process.stage_book", rp.stage_book, stages)
+        ts = w.text_signals
+        unknown("world.text_signals.asks", ts.asks, concerns)
+        unknown("world.text_signals.generic_asks", ts.generic_asks, events)
+        unknown("world.text_signals.asks events", {a.event for a in ts.asks.values()}, set(ts.generic_asks))
+        unknown("world.text_signals.notes", ts.notes, concerns)
+        lp = po.logged_policy
+        unknown("policies.logged_policy.pushes_per_week", lp.pushes_per_week, set(tx.trigger_types))
+        lo, hi = lp.maturity_lead_days.explore
+        if not 1 <= lo <= hi:
+            errors.append("policies.logged_policy.maturity_lead_days.explore must be [min, max] with 1 <= min <= max")
         exactly("policies.stage_gate", po.stage_gate, stages)
         exactly("policies.pushes.materiality_threshold", po.pushes.materiality_threshold, segments)
         missing = sorted(set(tx.trigger_types) - set(po.windows_days))
