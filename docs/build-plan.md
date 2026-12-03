@@ -11,10 +11,10 @@ checklist below updated. Ask before changing contracts, planted effects or the e
 ## Milestones
 
 ### M0 Scaffold and contracts
-- [ ] `pyproject.toml` installs; `uv run wow --help` lists commands.
-- [ ] Config loaders with pydantic validation for all four YAML files.
-- [ ] Pandera schemas for every table in design section 5, plus truth tables.
-- [ ] `contracts.write()` validates before writing parquet; `contracts.read()` refuses truth paths
+- [x] `pyproject.toml` installs; `uv run wow --help` lists commands.
+- [x] Config loaders with pydantic validation for all four YAML files.
+- [x] Pandera schemas for every table in design section 5, plus truth tables.
+- [x] `contracts.write()` validates before writing parquet; `contracts.read()` refuses truth paths
       unless called from `evaluation/truth_check.py`.
 - Accept: `uv run pytest` green, including `test_truth_isolation.py`.
 

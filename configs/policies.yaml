@@ -2,6 +2,9 @@
 logging_policy:
   name: P0_wow_today_proxy        # rank ideas by risk profile + house view, as WoW does today
   epsilon: 0.20                   # random exploration over eligible actions, logged with propensities
+  greedy_maturity_lead_days: 7    # WoW today: a maturity reminder a week before
+  explore_maturity_lead_days: [3, 7, 14, 21, 28, 35, 42]
+  conversation_recommend_rate: 0.5   # P0 shows an idea in this share of sessions that ask for one
 
 holdouts:
   global: 0.10                    # no proactive pushes; generic house-view answers in conversation
@@ -13,20 +16,46 @@ windows_days:
   maturity: 30
   allocation: 90
   quality: 90
-  rm_attribution: 14
+  rm_attribution: 14              # RM bookings carrying the rec_id count up to this many days
+  link_accounts: 60               # consolidation window for account-linking invites (P6)
+  conversation: 7
+
+need_windows:                     # which window each need's exposure hit is measured over
+  event_exposure: event
+  house_view_change_on_holding: event
+  idle_cash: idle_cash
+  maturity: maturity              # measured from the decision to maturity date + window
+  allocation_drift: allocation
+  concentration: allocation
+  goal_gap: allocation
+  held_away_gap: link_accounts
+  conversation: conversation
 
 pushes:
   materiality_threshold: {AD: 0.010, VA: 0.008, BD: 0.025, PR: 0.010}   # portfolio impact needed to push
   max_per_week: 2
   quiet_hours: ["22:00", "08:00"]
+  p0_materiality: 0.010           # WoW today: one threshold for everyone (no segments)
+  daily_budget_per_1000_clients: 70   # same push budget for every policy, so comparisons are fair
+  need_cooldown_days: 14          # same need on same exposure is not re-raised within this
+  event_cooldown_days: 3
 
 rules:
   cooling_off_anxiety: 0.70       # no ideas or trades above this anxiety score
   concentration_limit: 0.20       # max single-exposure weight after a trade
   link_accounts_requires_consent: true
+  idle_cash_share: 0.20           # need: cash above this share of AUM
+  drift_threshold: 0.10           # need: L1 distance from model portfolio / 2 above this
+  held_away_band_for_link: 2      # invite to link when estimated held-away band >= this (0-4)
 
 ranker:
   candidates_per_client: 10       # overnight shortlist size
   recommend_from_stage: Consider  # no product-level recommendation before this stage
+  fit_weight: 0.10                # house-view fit multiplier: 1 + fit_weight x stance
+  push_cost_sgd: 2.0              # P2 pushes only if expected incremental value exceeds this
+  min_hit_sgd: 1000               # net flow needed to count an exposure hit
+
+value:
+  expected_ticket_sgd: {premier_private: 150000, premier: 40000, emerging_affluent: 12000}
 
 policies_to_compare: [P0_wow_today_proxy, P1_propensity, P2_uplift_rules, P3_bandit]

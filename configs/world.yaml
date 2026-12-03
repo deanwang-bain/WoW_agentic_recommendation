@@ -26,10 +26,42 @@ shelf:
   live_products_target: 250
   structured_note_launches_per_week: 6
   note_tenor_months: [3, 12]
+  note_offer_weeks: 3                  # a note sits on the shelf for its offer window, then is held to maturity
+  house_preferred_share: 0.30
 
 market:
   events_per_week: {price_move: 8, house_view_change: 0.5, rate_move: 0.5, news: 15}
   drawdown_anxiety_threshold: 0.03     # portfolio drop that can tip a client into anxiety
+  daily_vol_by_risk: {1: 0.0005, 2: 0.002, 3: 0.006, 4: 0.010, 5: 0.014}
+  price_move_sd: 0.03                  # size of a price_move event shock on its exposure
+  house_view_initial: {UW: 0.20, N: 0.55, OW: 0.25}
+
+# Organic behaviour that is NOT a planted effect: how clients act with no contact at all.
+# Truth only. Planted effects below are layered on top of this baseline.
+behaviour:
+  organic_trade_rate_per_day: {AD: 0.10, VA: 0.030, BD: 0.010, PR: 0.010}  # AD is re-calibrated to hit P1 base_hit_lift
+  tier_activity_mult: {premier_private: 1.5, premier: 1.0, emerging_affluent: 0.7}
+  buy_share: 0.60
+  session_rate_per_day: {AD: 0.10, VA: 0.08, BD: 0.02, PR: 0.04}
+  rm_contact_rate_per_week: {AD: 0.02, VA: 0.05, BD: 0.15, PR: 0.08}   # organic RM touchpoints (not decisions)
+  push_open_base: 0.45                 # scaled by digital affinity
+  interest_given_open: 0.30
+  reinvest_no_contact: {AD: 0.60, VA: 0.50, BD: 0.40, PR: 0.35}       # PR is taken from P4
+  early_redemption_base: 0.05
+  complaint_base: 0.002
+  opt_out_base: 0.001
+  anxiety_drawdown_gain: 8.0
+  anxious_threshold: 0.60
+  inflow_rate_per_month: 1.0           # small salary-like inflows
+  large_inflow_rate_per_year: 0.8      # bonuses, sales: create idle cash
+  generic_uplift: {idea: 0.03, explain: 0.02, show_impact: 0.02, reinvest: 0.05, rm_handoff: 0.04,
+                   hold_for_brief: 0.02, link_accounts: 0.0, execute: 0.05}
+  conversation_uplift_by_stage: {Monitor: -0.01, Learn: 0.0, Explore: 0.02, Consider: 0.08, Act: 0.15}
+  annotated_share: 0.05                # share of sessions hand-labelled (intent, sentiment, stage)
+  annotator_noise: 0.03
+  organic_link_rate_per_year: 0.05     # clients who link external accounts unprompted
+  rm_attaches_rec_id: 0.95             # open question 3 in the design: can RM bookings carry rec_id?
+  app_attaches_rec_id: 0.95
 
 # Named effects the models should recover. See docs/design.md section 4.3.
 planted_effects:
