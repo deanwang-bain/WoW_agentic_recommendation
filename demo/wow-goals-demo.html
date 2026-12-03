@@ -171,7 +171,7 @@ p { margin: 0 0 var(--ds-space-03); }
 a { color: var(--ds-color-company-red); font-weight: 700; text-underline-offset: 2px; }
 button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--ds-color-company-red); outline-offset: 2px; }
 
-/* ---------- Sticky bar: client + steps ---------- */
+/* ---------- Sticky bar: customer + steps ---------- */
 .ctl { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: var(--ds-color-white); border-bottom: 1px solid var(--ds-stroke); }
 .ctl-row { display: flex; align-items: center; gap: var(--ds-space-03) var(--ds-space-04); padding: var(--ds-space-03) 0; overflow-x: auto; scrollbar-width: none; }
 .ctl-row::-webkit-scrollbar { display: none; }
@@ -354,7 +354,7 @@ footer { border-top: 1px solid var(--ds-stroke); padding: var(--ds-space-05) 0 v
 .stepper .srow.top button { min-height: 44px; padding-top: 10px; padding-bottom: 7px; }
 .mg .cell.gx { box-shadow: inset 4px 0 0 var(--ds-other-300); padding-left: var(--ds-space-04); }
 .mg .cell .tag--genai { margin-bottom: 4px; }
-/* Rules and ML engines drawn as parallel tracks that merge into the output */
+/* Rule-based and AI-based tracks drawn in parallel, merging into the output */
 .lanes2 { display: grid; gap: var(--ds-space-03); grid-template-columns: 1fr 1fr; margin-bottom: var(--ds-space-06); align-items: stretch; }
 .lanes2 > .lane.r { grid-column: 1; grid-row: 1; }
 .lanes2 > .lane.m, .lanes2 > .lane.g { grid-column: 2; grid-row: 1; }
@@ -402,7 +402,7 @@ footer { border-top: 1px solid var(--ds-stroke); padding: var(--ds-space-05) 0 v
 .prio { font-size: 13px; line-height: 18px; font-weight: 700; padding: 1px var(--ds-space-03); border: 1px solid var(--ds-color-black); color: var(--ds-text-black); }
 .prio.hi { background: var(--ds-color-company-red); border-color: var(--ds-color-company-red); color: var(--ds-text-on-color); }
 .cat { font-size: 13px; line-height: 18px; font-weight: 700; text-transform: uppercase; color: var(--ds-text-helper); display: block; }
-/* Overview grid: steps across, rules and ML engines in parallel */
+/* Overview grid: steps across, rule-based and AI-based tracks in parallel */
 .mg { display: grid; gap: var(--ds-space-02); grid-template-columns: 1fr; }
 @media (min-width: 1000px) {
   .mg { grid-template-columns: 120px repeat(6, 1fr); gap: var(--ds-space-03); }
@@ -1074,7 +1074,7 @@ a.ref:hover { color: var(--ds-color-company-red-hover); }
     }
     $("profile").innerHTML = list("Demographics", w.demo) + list("Relationship", w.rel) + list("Behaviors", w.beh);
     $("segBox").innerHTML = '<div><span class="cat">Rules segment</span><span class="t">' + w.segR + '</span><span class="ev">From tier and life stage in bank records</span></div>' +
-      (state.ml ? '<div><span class="cat">Behavioral segment ' + srcTag("ml", w.segM[1]) + '</span><span class="t">' + w.segM[0] + '</span><span class="ev">Clustering on spending, trading, app use and RM contact</span></div>' : '<div><span class="cat">Behavioral segment</span><span class="t muted">Switched off</span><span class="ev">Needs the ML engine</span></div>');
+      (state.ml ? '<div><span class="cat">Behavioral segment ' + srcTag("ml", w.segM[1]) + '</span><span class="t">' + w.segM[0] + '</span><span class="ev">Clustering on spending, trading, app use and RM contact</span></div>' : '<div><span class="cat">Behavioral segment</span><span class="t muted">Switched off</span><span class="ev">Needs the AI-based model</span></div>');
   }
 
   /* ================= Step 2 ================= */
@@ -1205,13 +1205,13 @@ a.ref:hover { color: var(--ds-color-company-red-hover); }
     else if (cur === 1) { var ev = (cl.gaps.filter(function (x) { return x[0] === topGap; })[0] || [0, 0, 0, ""])[3]; act = "Explain what is happening"; line = "Here’s what stands out in your portfolio: " + GAPS[topGap].k.toLowerCase() + ". " + ev + ". Want to see what it means for your goals?"; next = "No product yet. If the customer asks what to do, the stage moves to Optimize."; }
     else if (cur === 2) { act = "Show ideas that fit"; line = P.length ? "Three ideas fit your situation: " + P.map(function (x) { return x.sku + (x.rules.status === "route" ? " (with your RM)" : ""); }).join("; ") + ". Want to compare them?" : "Nothing on the shelf fits right now; your RM can help."; next = "L3 products from step 4 are shown with reasons; the RM gets a brief for complex ones."; }
     else if (cur === 3) { act = "Make planning easy"; line = "Let’s look at your goals: " + goals.slice(0, 3).map(function (x) { return x[0].toLowerCase(); }).join(", ") + ". I’ll show how far each is funded today and what would close the gap."; next = "The selected products appear inside the plan, tied to the goal each one serves."; }
-    else { var t = P[0]; act = "Nudge to execute"; line = t ? (t.rules.status === "route" ? "This one needs a CKA check, so I’ve sent your RM the details. They’ll call you today." : "Ready when you are: " + t.sku + ". Pre-trade checks passed; confirm to place it.") : "Your RM will help you complete this."; next = "What was shown is logged with an ID; the outcome feeds back into the ML engine."; }
+    else { var t = P[0]; act = "Nudge to execute"; line = t ? (t.rules.status === "route" ? "This one needs a CKA check, so I’ve sent your RM the details. They’ll call you today." : "Ready when you are: " + t.sku + ". Pre-trade checks passed; confirm to place it.") : "Your RM will help you complete this."; next = "What was shown is logged with an ID; the outcome feeds back into the AI-based models."; }
     $("nbaBox").innerHTML = '<p class="eyebrow">Customer ' + cl.k + " · " + ST[cur] + "</p><h3>" + act + '</h3><p class="q">“' + line + '”</p><p class="small muted" style="margin:0"><b>Then:</b> ' + next + "</p>";
     renderActionModel(cur, line);
   }
   $("stagePills").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; state.preview = +b.dataset.i; renderAction(); });
 
-  /* ================= Engines and data ================= */
+  /* ================= Rule-based and AI-based tracks, and data ================= */
   var BUILD = [
     ["1 · Who you are", "Segmentation", "Tier, age band, life stage, products held", "Clustering into behavioral segments; behavior scores (lifestyle, risk tolerance, financial literacy)", "Demographics; relationship and products held; card and account spending; trading; app use; RM contacts", "Daily batch"],
     ["2 · What matters to you", "Segmentation", "Measurable concerns: idle cash vs plan, concentration, maturities, risk above profile", "Multi-label models infer unstated goals and concerns; rules act as labels (weak supervision); LLM extraction from conversations and RM notes", "Stated goals (fact-find, risk profiling); holdings with look-through; cash flows; maturities; in-force policies; conversations; RM notes", "Daily batch"],
