@@ -8,11 +8,54 @@ who:
   window_days: 90
   targets: {silhouette: ">= 0.35", month_on_month_stability: ">= 0.85", smallest_segment_share: ">= 0.05"}
   sim_only: {adjusted_rand_vs_truth: ">= 0.60"}
+  # Added in M3. Counts enter as log(1 + x); every input is standardized before fitting.
+  covariance_type: tied              # label-free choice: full covariance fits the spikes at zero in the counts (reports/m3_models.md)
+  covariance_compared: [full, tied, diag, spherical]   # all four fitted in `wow evaluate`; silhouette and BIC side by side
+  reg_covar: 0.000001
+  n_init: 3
+  mix_components: 2                  # product_mix (L1 shares of holdings) enters as its first principal components
+  silhouette_sample: 5000            # silhouette on a seeded sample; it is quadratic in customers
+  stability_months: 3                # month-on-month stability: refit each month, match segments, average the last N pairs
+  names:                             # label-free naming: each segment's business description in observable terms
+    accumulator: {self_direction_share: 1.0, trades_per_month: 0.5, rm_contacts_month: -0.5}   # +: higher than other segments
+    delegator:   {rm_contacts_month: 1.0, self_direction_share: -1.0}
+    planner:     {family_spend_share: 1.0}
+    preserver:   {age: 1.0, app_sessions_week: -1.0}
+    trader:      {trades_per_month: 1.0, app_sessions_week: 1.0}
+  rule_based:                        # the rule-based track: tier, life stage and products held
+    life_stages:                     # first match wins; age at the as-of date
+      - {id: retired,        name: Retired,            min_age: 65}
+      - {id: pre_retirement, name: Pre-retirement,     min_age: 55}
+      - {id: family,         name: Family,             min_dependants: 1}
+      - {id: young,          name: Young professional, max_age: 34}
+      - {id: established,    name: Established}
+    main_holding_share: 0.40         # holdings style: the largest L1 class when it is at least this share, else Diversified
 matters:
   model: multilabel_gradient_boosting   # LightGBM one-vs-rest per goal and concern
   labels: fact_find_goals            # supervised where stated goals exist; rule-based concerns as weak labels
   text_features: keyword_fallback    # optional: language model extraction from synthetic utterances and RM notes
   targets: {precision_min: ">= 0.70", calibration_error_max: "<= 0.05", coverage: ">= 0.90"}
+  sim_only: {unstated_goal_recall: ">= 0.50"}   # E5: goals implied only by behaviour, found by the AI-based model
+  # Added in M3.
+  holdout_share: 0.20                # fact-finds held out for precision, recall and calibration
+  folds: 5                           # out-of-fold scores for the fact-finds used in training
+  threshold: 0.50                    # a goal or concern is shown at or above this score
+  calibration_bins: 10
+  text_window_days: 365              # avatar asks, RM notes and app events counted over this window
+  pension: {older_than: 50, l2: retirement_plan}   # age_over_50_no_pension: older than this and no retirement plan held
+  lightgbm: {n_estimators: 200, learning_rate: 0.05, num_leaves: 15, min_child_samples: 40, subsample: 0.8,
+             subsample_freq: 1, colsample_bytree: 0.8, reg_lambda: 1.0, n_jobs: 4}   # fixed threads keep runs identical
+  keywords:                          # keyword fallback for text features: case-insensitive regular expressions per concern
+    idle_cash:           "cash sitting|idle cash|cash balance|much in my savings|doing nothing"
+    maturity_coming:     "matur"
+    income_shortfall:    "regular income|monthly income|pays? out monthly|live on|payouts"
+    spread_across_banks: "other banks?|in one place"
+    concentration:       "huge part|single position|most of it is in|concentrat"
+    risk_above_profile:  "swings|more risk than|riskier"
+    currency_mismatch:   "universit|school fees|tuition|overseas|foreign currency|in pounds"
+    retirement_short:    "retire"
+    protection_short:    "life cover|covered if|under-?insured"
+    legacy_unplanned:    "inherit|\\ba will\\b|\\bwill or\\b|a trust|beneficiar|nominations|passing on wealth"
 interest:
   model: neighbourhood_cf            # on concern profiles, outcome-weighted; k = 25
   k_neighbours: 25

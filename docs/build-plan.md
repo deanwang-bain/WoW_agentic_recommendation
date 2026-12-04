@@ -24,9 +24,10 @@ See `prompts/00-kickoff.md`.
 - [x] Six months of decisions with exploration, holdout, tracking IDs; responses with E7–E11
 - Accept: `reports/m2_truth.md` showing each planted effect in the randomized data
 ### M3 Steps 1–2: segmentation and goals
-- [ ] Gaussian mixture segmentation (k-means baseline); metrics and ARI vs truth
-- [ ] Rule-based concerns; multi-label gradient boosting on stated goals; keyword text features (LLM optional)
+- [x] Gaussian mixture segmentation (k-means baseline); metrics and ARI vs truth
+- [x] Rule-based concerns; multi-label gradient boosting on stated goals; keyword text features (LLM optional)
 - Accept: precision, recall and calibration per goal; E5 recovered
+- Done: `reports/m3_models.md` (silhouette below target; see its open items)
 ### M4 Step 3: matching
 - [ ] Expert model baseline; neighbourhood CF on concern profiles, raw and outcome-weighted; combination signal
 - [ ] Hold-out evaluation: hit rate and precision in top 3, pushed share; lift heatmap

@@ -4,10 +4,10 @@ Truth tables are deliberately not exported here: only `simulator/`, `evaluation/
 `export/dashboard.py` import `wow_hp.contracts.truth`.
 """
 
-from wow_hp.contracts.io import data_dir, exists, read, schema, schemas, table_path, validate, write
+from wow_hp.contracts.io import data_dir, exists, outputs, read, schema, schemas, table_path, validate, write
 from wow_hp.contracts.schemas import ACTIONS, DERIVED_FEATURES, DERIVED_SIGNALS, observable_schemas
 
 __all__ = [
-    "ACTIONS", "DERIVED_FEATURES", "DERIVED_SIGNALS", "data_dir", "exists", "observable_schemas", "read",
+    "ACTIONS", "DERIVED_FEATURES", "DERIVED_SIGNALS", "data_dir", "exists", "observable_schemas", "outputs", "read",
     "schema", "schemas", "table_path", "validate", "write",
 ]

@@ -1,4 +1,4 @@
-"""Validated read and write for observable tables. Truth tables go through `contracts/truth.py` instead.
+"""Validated read and write for observable tables and model outputs. Truth goes through `contracts/truth.py`.
 
 Every write is validated against its schema first, so a table on disk always matches the contract.
 Names that are not observable tables are refused here, which keeps truth out of this path entirely.
@@ -12,9 +12,11 @@ import pandas as pd
 from pandera.pandas import DataFrameSchema
 
 from wow_hp.config import Config, load_config, repo_root
+from wow_hp.contracts.outputs import output_schemas
 from wow_hp.contracts.schemas import observable_schemas
 
 _SCHEMAS: dict[int, dict[str, DataFrameSchema]] = {}
+_OUTPUTS: dict[int, dict[str, DataFrameSchema]] = {}
 
 
 def data_dir() -> Path:
@@ -29,12 +31,20 @@ def schemas(cfg: Config | None = None) -> dict[str, DataFrameSchema]:
     return _SCHEMAS[id(cfg)]
 
 
+def outputs(cfg: Config | None = None) -> dict[str, DataFrameSchema]:
+    """Model output schemas (`contracts/outputs.py`), built once per config object."""
+    cfg = cfg or load_config()
+    if id(cfg) not in _OUTPUTS:
+        _OUTPUTS[id(cfg)] = output_schemas(cfg)
+    return _OUTPUTS[id(cfg)]
+
+
 def schema(name: str, cfg: Config | None = None) -> DataFrameSchema:
-    found = schemas(cfg)
+    found = {**schemas(cfg), **outputs(cfg)}
     if name not in found:
         hint = " (truth tables are written by simulator/ through contracts/truth.py)" if name.startswith(
             "truth_") else ""
-        raise KeyError(f"no observable table {name!r}{hint}")
+        raise KeyError(f"no observable or output table {name!r}{hint}")
     return found[name]
 
 

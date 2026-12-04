@@ -671,6 +671,30 @@ def _targets(v: dict[str, str]) -> dict[str, str]:
 Targets = Annotated[dict[str, str], AfterValidator(_targets)]  # checked at load time
 
 
+CovarianceType = Literal["full", "tied", "diag", "spherical"]
+
+
+class LifeStage(_Strict):
+    id: str
+    name: str
+    min_age: int | None = Field(default=None, ge=0)
+    max_age: int | None = Field(default=None, ge=0)
+    min_dependants: int | None = Field(default=None, ge=0)
+
+
+class RuleSegmentCfg(_Strict):
+    life_stages: list[LifeStage] = Field(min_length=1)
+    main_holding_share: float = Field(gt=0, le=1)
+
+    @field_validator("life_stages")
+    @classmethod
+    def _last_catches_all(cls, v: list[LifeStage]) -> list[LifeStage]:
+        last = v[-1]
+        if (last.min_age, last.max_age, last.min_dependants) != (None, None, None):
+            raise ValueError("the last life stage must have no conditions, so every customer gets one")
+        return v
+
+
 class WhoCfg(_Strict):
     model: str
     k: int = Field(ge=2)
@@ -678,6 +702,20 @@ class WhoCfg(_Strict):
     window_days: int = Field(gt=0)
     targets: Targets
     sim_only: Targets
+    covariance_type: CovarianceType
+    covariance_compared: list[CovarianceType]
+    reg_covar: float = Field(gt=0)
+    n_init: int = Field(ge=1)
+    mix_components: int = Field(ge=1)
+    silhouette_sample: int = Field(ge=100)
+    stability_months: int = Field(ge=1)
+    names: dict[str, dict[str, float]]  # segment -> {observable: direction}, for label-free naming
+    rule_based: RuleSegmentCfg
+
+
+class PensionCfg(_Strict):
+    older_than: int = Field(gt=0)
+    l2: str
 
 
 class MattersCfg(_Strict):
@@ -685,6 +723,25 @@ class MattersCfg(_Strict):
     labels: str
     text_features: str
     targets: Targets
+    sim_only: Targets
+    holdout_share: float = Field(gt=0, lt=1)
+    folds: int = Field(ge=2)
+    threshold: float = Field(gt=0, lt=1)
+    calibration_bins: int = Field(ge=2)
+    text_window_days: int = Field(gt=0)
+    pension: PensionCfg
+    lightgbm: dict[str, float | int]
+    keywords: dict[str, str]
+
+    @field_validator("keywords")
+    @classmethod
+    def _regex(cls, v: dict[str, str]) -> dict[str, str]:
+        for concern, pattern in v.items():
+            try:
+                re.compile(pattern)
+            except re.error as err:
+                raise ValueError(f"keywords.{concern}: {err}") from err
+        return v
 
 
 class InterestCfg(_Strict):
@@ -836,6 +893,13 @@ class Config(_Strict):
             errors.append(f"policies.windows_days: no window for trigger types {missing}")
         if any(v <= 0 for v in po.windows_days.values()):
             errors.append("policies.windows_days: windows must be positive")
+        mo = self.models
+        exactly("models.who.names", mo.who.names, segments)
+        names_known = set(mo.who.features) | {"age"}
+        for seg, sig in mo.who.names.items():
+            unknown(f"models.who.names.{seg}", sig, names_known)
+        exactly("models.matters.keywords", mo.matters.keywords, concerns)
+        unknown("models.matters.pension.l2", {mo.matters.pension.l2}, l2)
         if errors:
             raise ValueError("config files disagree:\n  " + "\n  ".join(errors))
         return self

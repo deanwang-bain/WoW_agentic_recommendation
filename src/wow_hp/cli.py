@@ -14,7 +14,7 @@ def _not_yet(milestone: str) -> None:
 def validate_configs() -> None:
     """Load every file in configs/, check them against each other, and list the table contracts."""
     from wow_hp.config import DISCLAIMER, load_config
-    from wow_hp.contracts import schemas
+    from wow_hp.contracts import outputs, schemas
 
     try:
         cfg = load_config()
@@ -29,6 +29,7 @@ def validate_configs() -> None:
     typer.echo(f"  world: {cfg.world.customers.n:,} customers, seed {cfg.world.seed}, "
                f"planted effects {', '.join(cfg.world.planted_effects.ids())}")
     typer.echo(f"  observable tables: {', '.join(schemas(cfg))}")
+    typer.echo(f"  model outputs: {', '.join(outputs(cfg))}")
 
 
 @app.command("make-world")
@@ -47,14 +48,35 @@ def make_world(
 
 @app.command()
 def train() -> None:
-    """Fit the models for steps 1–6 (M3–M7)."""
-    _not_yet("M3–M7")
+    """Fit the models for steps 1–6. Built so far: steps 1–2 (M3)."""
+    from wow_hp.config import load_config
+    from wow_hp.models.train import train_steps_1_2
+
+    train_steps_1_2(load_config(), log=typer.echo)
 
 
 @app.command()
 def evaluate() -> None:
-    """Run every data-science check and the planted vs recovered table."""
-    _not_yet("M3–M9")
+    """Run every data-science check; simulation-only checks too when the truth is on disk. Steps 1–2 so far."""
+    from wow_hp.config import load_config
+    from wow_hp.contracts.truth import truth_path
+    from wow_hp.evaluation.report_m3 import write_report
+    from wow_hp.evaluation.run import evaluate_steps_1_2, save_metrics
+
+    cfg = load_config()
+    results, ctx = evaluate_steps_1_2(cfg, log=typer.echo)
+    if truth_path("truth_customers").exists():
+        from wow_hp.evaluation.truth_check import steps_1_2
+
+        typer.echo("Simulation only: planted vs recovered, steps 1–2")
+        results["sim_only"] = steps_1_2(cfg, ctx.tables, ctx.inputs, ctx.segments, ctx.goal_scores,
+                                        ctx.concern_scores, ctx.segment_variants)
+    typer.echo(f"  metrics: {save_metrics(results)}")
+    typer.echo(f"  report: {write_report(cfg, results)}")
+    for step in ("who", "matters"):
+        for r in results[step]["targets"]:
+            mark = "met" if r["met"] else "NOT MET"
+            typer.echo(f"  {step}.{r['metric']}: {r['value']:.3f} (target {r['target']}) {mark}")
 
 
 @app.command("export-dashboard")
