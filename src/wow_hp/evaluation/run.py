@@ -1,5 +1,6 @@
 """`wow evaluate`: steps 1–2 (label-free and fact-find checks), step 3 (held-out take-ups), step 4 (rules,
-replay, preference) and step 5 (label-free stage checks), targets from `models.yaml`, saved results.
+replay, preference), step 5 (label-free stage checks) and step 6 (uplift, timing, fatigue, message checks),
+targets from `models.yaml`, saved results.
 
 Results go to `data/eval/metrics.json`, one key per step, so the dashboard export reads numbers and never
 computes them. Simulation-only checks live in `truth_check.py` and are added by the CLI when truth exists.
@@ -19,15 +20,19 @@ import pandas as pd
 from wow_hp import contracts
 from wow_hp.config import Config, parse_target
 from wow_hp.contracts.outputs import RUN
+from wow_hp.decision.wording import Shelf
+from wow_hp.evaluation.action import ActionEval, action_checks
 from wow_hp.evaluation.interest import HeldOut, interest_checks
 from wow_hp.evaluation.matters import matters_checks
 from wow_hp.evaluation.product import product_checks
 from wow_hp.evaluation.stage import StageEval, example_stream, when_checks
 from wow_hp.evaluation.who import who_checks
 from wow_hp.features import tables as T
+from wow_hp.features.decisions import anxiety_scores, decision_frame
 from wow_hp.features.goals import GoalInputs, goal_inputs
 from wow_hp.models.common import models_dir, seed_for
 from wow_hp.models.train import SEGMENTATION
+from wow_hp.models.train_action import ACTION, STEP6
 from wow_hp.models.train_matching import MATCHING
 from wow_hp.models.train_product import PREFERENCE, STEP4
 from wow_hp.models.train_stage import STAGE, STEP5, load_store
@@ -44,6 +49,8 @@ TARGET_VALUES = {
                 "preference_top1_vs_popular": "pref_top1_vs_popular"},
     "when": {"loglik_gain": "loglik_gain", "next_action_lift": "next_action_lift",
              "switches_per_session": "switches_per_session"},
+    "action": {"trigger_to_message_p95_min": "trigger_to_message_p95_min", "reply_p95_s": "reply_p95_s",
+               "grounded_share": "grounded", "compliance_pass": "compliance", "opt_out_monthly_max": "opt_out_monthly"},
 }
 
 
@@ -61,6 +68,7 @@ class Context:
     held_out: HeldOut | None = None  # step 3: held-out profiles and the chosen model's scores
     preference: dict | None = None  # step 4: the fitted preference model, examples and split
     stage: StageEval | None = None  # step 5: the event store, fitted model and held-out filtering
+    action: ActionEval | None = None  # step 6: the decision frame, uplift model and anxiety scores
 
 
 def eval_dir() -> Path:
@@ -147,6 +155,28 @@ def evaluate_step_5(cfg: Config, ctx: Context, log: Callable[[str], None] = prin
     when["targets"] = target_checks(cfg, "when", when)
     when["example"] = example_stream(cfg, ctx.stage)
     return when
+
+
+def evaluate_step_6(cfg: Config, ctx: Context, log: Callable[[str], None] = print) -> dict:
+    """Step 6: uplift, maturity timing, anxiety, fatigue and stage gate on the logged decisions; the next best
+    action's checks and simulated delays."""
+    t = ctx.tables
+    for name in STEP6:
+        if name not in t:
+            t[name] = contracts.read(name, run="history", cfg=cfg)
+    art = joblib.load(models_dir() / ACTION)
+    if pd.Timestamp(art["as_of"]) != T.latest_as_of(t):
+        raise ValueError("the fitted models are from another run; run `uv run wow train` first")
+    log("Checks, step 6: Next best action")
+    store = ctx.stage.store if ctx.stage is not None else load_store(cfg, t)[0]
+    model = ctx.stage.model if ctx.stage is not None else joblib.load(models_dir() / STAGE)["model"]
+    anxiety = anxiety_scores(cfg, store)
+    frame = decision_frame(cfg, t, store, model, anxiety)
+    nba = contracts.read("next_actions", run=RUN, cfg=cfg)
+    action, ctx.action = action_checks(cfg, frame, art["split"], art, store, anxiety, nba, t["customers"],
+                                       Shelf.from_tables(t["products_l3"]), log=log)
+    action["targets"] = target_checks(cfg, "action", action)
+    return action
 
 
 def _clean(x):

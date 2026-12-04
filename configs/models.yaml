@@ -114,3 +114,29 @@ action:
   checks: [only_listed_products, risk_statement, no_return_promises, quiet_hours_consent_limits]
   targets: {trigger_to_message_p95_min: "<= 15", reply_p95_s: "<= 3", grounded_share: ">= 0.99", compliance_pass: ">= 0.97",
             opt_out_monthly_max: "<= 0.02"}
+  # Added in M7.
+  tones:                             # the customer's tone, by AI-based segment (step 1): how templates open and close
+    accumulator: {tone: "Direct, data first", opener: "", closer: ""}
+    delegator: {tone: "Reassuring, plain language", opener: "", closer: " Your RM is happy to talk it through."}
+    planner: {tone: "Explains trade-offs, invites questions", opener: "", closer: " Ask me about the trade-offs."}
+    preserver: {tone: "Calm and careful, long view", opener: "No rush. ", closer: ""}
+    trader: {tone: "Brief, numbers first", opener: "", closer: ""}
+  risk_statement: "Investments involve risk: their value can go down as well as up, and past returns are not a guide to future returns."
+  banned_phrases: [guarantee, guaranteed, risk-free, risk free, "can't lose", cannot lose, will earn, sure return, sure win, promise]
+  anxiety:                           # observable score behind the cooling-off rule (policies.pushes.cooling_off_anxiety)
+    events: [open_alert, ask_why_moved]
+    window_days: 14
+    baseline_days: 90
+    lift: 2.0                        # worried: twice the customer's usual rate of these events
+    prior: 0.20
+  holdout_share: 0.20                # customers held out for the uplift checks
+  uplift_features: [action, trigger_type, product_type, complex, house_view_uw, lead_days, pushes_before_in_week,
+                    rule_stage, p_monitor_review, p_plan, p_understand, p_optimize, p_transact, anxiety,
+                    self_direction_share, trades_per_month, app_sessions_week, rm_contacts_month, held_away_share,
+                    tier, age, has_rm, cka_passed, risk_profile, consent_data_sharing]
+  lightgbm: {n_estimators: 200, learning_rate: 0.05, num_leaves: 15, min_child_samples: 100, subsample: 0.8, subsample_freq: 1,
+             colsample_bytree: 0.8, reg_lambda: 1.0, n_jobs: 4}
+  lead_bands: [[1, 6], [7, 14], [15, 24], [25, 35], [36, 45]]   # maturity reminder lead, days
+  maturity_lookahead_days: 60        # a maturity this close is a live trigger
+  fatigue_knees: [0, 1, 2, 3, 4, 5]  # free pushes a week tried when fitting the opt-out curve
+  sim_only: {anxiety_auc: ">= 0.70"}

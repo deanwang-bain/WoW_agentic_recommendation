@@ -8,12 +8,13 @@ ticket_size: {use_investable_cash: true}
 house_view: {underweight_multiplier: 0.7}
 consent_needed: [consolidation]      # added in M5: shown only with data-sharing consent, so held-away wealth is visible (E11)
 
-stage_gate:                          # what each stage allows WoW to show
-  monitor_review: {show_products: false, action: "Personalized triggers: quiet unless something matters"}
-  plan:           {show_products: inside_plan, action: "Planning made easy: answers planning questions, simulates scenarios"}
-  understand:     {show_products: false, action: "Timely portfolio updates: what is happening and why"}
-  optimize:       {show_products: true, action: "Ideas that fit me: L3 products with reasons; RM brief behind the scenes"}
-  transact:       {show_products: true, action: "A nudge to execute: reminders; RM hand-off for complex products"}
+stage_gate:                          # what each stage allows WoW to show; does / on_trigger added in M7 (actions in contracts)
+  monitor_review: {show_products: false, does: quiet, on_trigger: portfolio_update,
+                   action: "Personalized triggers: quiet unless something matters"}
+  plan:           {show_products: inside_plan, does: planning_help, action: "Planning made easy: answers planning questions, simulates scenarios"}
+  understand:     {show_products: false, does: portfolio_update, action: "Timely portfolio updates: what is happening and why"}
+  optimize:       {show_products: true, does: show_products, action: "Ideas that fit me: L3 products with reasons; RM brief behind the scenes"}
+  transact:       {show_products: true, does: nudge_to_execute, action: "A nudge to execute: reminders; RM hand-off for complex products"}
 
 pushes:
   max_per_week: 2

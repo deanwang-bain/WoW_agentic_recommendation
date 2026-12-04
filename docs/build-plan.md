@@ -43,9 +43,11 @@ See `prompts/00-kickoff.md`.
 - Done: `reports/m6_stages.md` (E6 recovered, transition error 0.002; label-free targets met; one step per customer-day
   on hmmlearn's `BaseHMM`, since a day holds several events and a session count; see its choices)
 ### M7 Step 6: next best action
-- [ ] Stage gate, push limits, cooling-off; templated wording (LLM optional) with checks; T-learner uplift
-- [ ] Simulated delays from `world.yaml: latency`
+- [x] Stage gate, push limits, cooling-off; templated wording (LLM optional) with checks; T-learner uplift
+- [x] Simulated delays from `world.yaml: latency`
 - Accept: E7, E8, E10 recovered; delay and quality measures computed
+- Done: `reports/m7_actions.md` (E7, E8, E10 recovered; step 6 targets met; new output table `next_actions`, one
+  next best action per customer with its context, checks and simulated delays; see its decisions and open items)
 ### M8 Dashboard
 - [ ] `wow export-dashboard` writes `exports/dashboard_data.json` matching `docs/dashboard-spec.md`
 - [ ] `dashboard/build_dashboard.py` embeds it into `dashboard/template.html` → `exports/dashboard.html`

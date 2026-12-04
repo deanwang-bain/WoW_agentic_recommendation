@@ -1,4 +1,4 @@
-"""Pandera schemas for model outputs: what steps 1–5 produce for every customer (M3–M6).
+"""Pandera schemas for model outputs: what steps 1–6 produce for every customer (M3–M7).
 
 These are derived tables, not inputs: they are the same whether the inputs are synthetic or real. They sit
 under `data/models/` and go through the same validated read and write as the observable tables. Rule-based
@@ -10,6 +10,7 @@ from __future__ import annotations
 from pandera.pandas import Check, Column, DataFrameSchema
 
 from wow_hp.config import PRODUCT_TYPES, Config
+from wow_hp.contracts.schemas import ACTIONS, DECISION_CHANNELS
 
 RUN = "models"  # data/models/
 SPLITS = ("train", "test", "unlabelled")
@@ -125,9 +126,53 @@ def output_schemas(cfg: Config) -> dict[str, DataFrameSchema]:
         **stage_probs,
     })
 
+    ts = Column("datetime64[ns]")
+    flag = Column(bool)
+    next_actions = _schema({  # added in M7: step 6, one next best action per customer
+        "customer_id": Column(str, unique=True),
+        "as_of": ts,
+        "decided_at": ts,  # the start of the day after as_of
+        "tracking_id": Column(str, unique=True),
+        "policy": Column(str, Check.str_length(min_value=1)),
+        "segment": Column(str, Check.isin(segs)),  # AI-based (step 1): sets the tone
+        "tone": Column(str),
+        "rule_stage": Column(str, Check.isin(stage_ids)),
+        "rule_action": Column(str, Check.isin(list(ACTIONS))),  # the stage gate on the rule-based stage
+        "stage": Column(str, Check.isin(stage_ids)),  # AI-based (step 5): the stage gate uses this one
+        "stage_conf": _share(),
+        "trigger_type": Column(str, Check.isin(tx.trigger_types), nullable=True),
+        "trigger": Column(str, nullable=True),  # what fired, e.g. maturity, idle_cash
+        "material": flag,
+        "action": Column(str, Check.isin(list(ACTIONS))),
+        "channel": Column(str, Check.isin(list(DECISION_CHANNELS))),
+        "products": Column(str, nullable=True),  # L3 products named, "|"-separated
+        "message": Column(str, Check.str_length(min_value=1)),
+        "then": Column(str, Check.str_length(min_value=1)),
+        "context": Column(str),  # JSON: everything the wording was given
+        "anxiety": _share(),
+        "cooled_off": flag,
+        "uplift": Column(float, Check.in_range(-1, 1), nullable=True),  # T-learner, push candidates only
+        "explored": flag,
+        "propensity": Column(float, Check.in_range(0, 1, include_min=False)),
+        "holdout": flag,
+        "opted_out": flag,
+        "pushes_this_week": Column(int, Check.ge(0)),  # delivered before the decision, Monday to Sunday
+        "delivered": flag,
+        "send_at": ts,
+        "trigger_to_message_min": Column(float, Check.gt(0)),  # simulated (world.yaml: latency)
+        "reply_s": Column(float, Check.gt(0)),  # simulated
+        "check_only_listed_products": flag,
+        "check_risk_statement": flag,
+        "check_no_return_promises": flag,
+        "check_quiet_hours_consent_limits": flag,
+        "grounded": flag,
+        "compliant": flag,  # every check passes
+        "reason": Column(str, Check.str_length(min_value=1)),
+    })
+
     return {"segments": segments, "goal_scores": goal_scores, "concern_scores": concern_scores,
             "matching": matching, "type_preference": type_preference, "fit": fit, "stages": stages_now,
-            "stage_events": stage_events}
+            "stage_events": stage_events, "next_actions": next_actions}
 
 
 __all__ = ["OUTCOMES", "RUN", "SPLITS", "output_schemas"]

@@ -8,6 +8,7 @@ never defines (a concern in an expert link, a stage in the transition matrix, a 
 
 from __future__ import annotations
 
+import itertools
 import os
 import re
 from datetime import date
@@ -578,6 +579,8 @@ class HouseView(_Strict):
 
 class StageGate(_Strict):
     show_products: bool | Literal["inside_plan"]
+    does: str  # the action WoW takes in this stage (contracts ACTIONS)
+    on_trigger: str | None = None  # instead, when a material trigger is live
     action: str
 
 
@@ -809,11 +812,45 @@ class WhenCfg(_Strict):
     sim_only: Targets
 
 
+class AnxietyCfg(_Strict):
+    """The observable anxiety score behind the cooling-off rule (policies.pushes.cooling_off_anxiety)."""
+
+    events: list[str] = Field(min_length=1)  # worry events: alerts opened, asking why a holding moved
+    window_days: int = Field(gt=0)  # recent days
+    baseline_days: int = Field(gt=0)  # the customer's usual rate, from the days before the window
+    lift: float = Field(gt=1)  # worried: this many times the usual rate
+    prior: float = Field(gt=0, lt=1)  # share of customer-days worried, before seeing the events
+
+
+class Tone(_Strict):
+    tone: str
+    opener: str
+    closer: str
+
+
 class ActionCfg(_Strict):
     wording: str
     push_decision: str
     checks: list[str]
     targets: Targets
+    tones: dict[str, Tone]  # per AI-based segment
+    risk_statement: str
+    banned_phrases: list[str] = Field(min_length=1)
+    anxiety: AnxietyCfg
+    holdout_share: float = Field(gt=0, lt=1)
+    uplift_features: list[str] = Field(min_length=1)
+    lightgbm: dict[str, float | int]
+    lead_bands: list[tuple[int, int]] = Field(min_length=2)
+    maturity_lookahead_days: int = Field(gt=0)
+    fatigue_knees: list[int] = Field(min_length=2)
+    sim_only: Targets
+
+    @field_validator("lead_bands")
+    @classmethod
+    def _bands(cls, v: list[tuple[int, int]]) -> list[tuple[int, int]]:
+        if any(lo > hi for lo, hi in v) or any(b[0] <= a[1] for a, b in itertools.pairwise(v)):
+            raise ValueError("lead_bands must be [low, high] pairs in order, without overlaps")
+        return v
 
 
 class Models(_Strict):
@@ -950,6 +987,12 @@ class Config(_Strict):
         unknown("models.when.outside_sessions", mo.when.outside_sessions, set(tx.event_ids))
         unknown("models.when.order_event", {mo.when.order_event}, set(tx.event_ids) - set(mo.when.outside_sessions))
         unknown("models.when.order_ready", mo.when.order_ready, set(stages))
+        exactly("models.action.tones", mo.action.tones, segments)
+        from wow_hp.contracts.schemas import ACTIONS  # imported here: the contracts import this module
+
+        for st, g in po.stage_gate.items():
+            unknown(f"policies.stage_gate.{st}", {g.does} | ({g.on_trigger} if g.on_trigger else set()), set(ACTIONS))
+        unknown("models.action.anxiety.events", mo.action.anxiety.events, set(tx.event_ids))
         if errors:
             raise ValueError("config files disagree:\n  " + "\n  ".join(errors))
         return self

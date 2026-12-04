@@ -32,6 +32,13 @@ Step 5 (M6):
   smoothed stage (the whole year, for reference) alongside;
 - E6 transition recovery: fitted transitions, long-run shares, event mixes and session levels against the
   planted ones; are the states named right (the assignment that best matches the truth is the anchors' one)?
+
+Step 6 (M7):
+- E7: the T-learner's uplift by maturity reminder lead band against the planted uplift by lead; is the best
+  band the planted one (recovered), or do long leads at least beat short ones (partial)?
+- E8: the observable anxiety score against the true anxious-after-drawdown state (AUC), and engagement and
+  early redemption of product pushes by true state and by the score's flag;
+- E10: the fitted number of free pushes a week and the opt-out slope beyond it against the planted ones.
 """
 
 from __future__ import annotations
@@ -44,14 +51,17 @@ from sklearn.metrics import adjusted_rand_score, roc_auc_score
 
 from wow_hp.config import Config, parse_target
 from wow_hp.contracts.truth import read_truth
+from wow_hp.evaluation.action import ActionEval
 from wow_hp.evaluation.interest import HeldOut
 from wow_hp.evaluation.matters import ece
 from wow_hp.evaluation.stage import StageEval
 from wow_hp.features import tables as T
+from wow_hp.features.decisions import day_index
 from wow_hp.features.goals import GoalInputs
 from wow_hp.features.preference import inputs_for, preference_inputs
 from wow_hp.models.preference import fit_preference
 from wow_hp.models.stage import day_matrix
+from wow_hp.models.uplift import push_rows
 from wow_hp.rules.concerns import fired
 
 
@@ -451,3 +461,102 @@ def check_when(cfg: Config, when: dict, ev: StageEval) -> dict:
         "recall_rule": dict(zip(stages, np.diag(conf_rule).round(4).tolist(), strict=True)),
         "active_day_share": float(active.sum() / valid.sum()), "anxious_day_share": float(anxious[valid].mean()),
     }}
+
+
+# ------------------------------------------------------------------------------------------------------ step 6
+
+AUC_SAMPLE = 1_000_000
+
+
+def planted_lead_bands(cfg: Config, eff: pd.DataFrame) -> pd.DataFrame:
+    """E7: the planted reinvestment uplift of a contact, averaged over the days of each lead band."""
+    pts = eff[(eff["effect"] == "E7") & (eff["key_1"] == "uplift")]
+    x = pts["key_2"].astype(float).to_numpy()
+    order = np.argsort(x)
+    x, y = x[order], pts["value"].to_numpy(dtype=float)[order]
+    return pd.DataFrame([{"band": f"{lo}–{hi}", "uplift": float(np.interp(np.arange(lo, hi + 1), x, y).mean())}
+                         for lo, hi in cfg.models.action.lead_bands])
+
+
+def check_action(cfg: Config, action: dict, ev: ActionEval) -> dict:
+    """E7, E8, E10: the step 6 measures against the planted effects."""
+    eff = read_truth("truth_effects")
+
+    # E7: maturity timing
+    planted = planted_lead_bands(cfg, eff)
+    best_planted = planted.iloc[int(planted["uplift"].argmax())]["band"]
+    model = pd.DataFrame(action["lead"]["model_bands"]).set_index("band")["uplift"].reindex(planted["band"])
+    direct = pd.DataFrame(action["lead"]["direct_bands"]).set_index("band")["uplift"].reindex(planted["band"])
+    bands = cfg.models.action.lead_bands
+    long = [f"{lo}–{hi}" for lo, hi in bands if lo >= 15]
+    short = [f"{lo}–{hi}" for lo, hi in bands if hi < 15]
+    best_model = action["lead"]["best_band"]
+    long_beats_short = bool(model[long].min() > model[short].max())
+    e7_status = "recovered" if best_model == best_planted else ("partial" if long_beats_short else "missed")
+    e7 = {"planted_bands": planted.to_dict(orient="records"), "planted_best_band": best_planted,
+          "model_best_band": best_model, "model_best_band_test": action["lead"]["best_band_test"],
+          "direct_best_band": action["lead"]["best_band_direct"], "long_beats_short": long_beats_short,
+          "model_mae_pts": float(100 * (model - planted["uplift"].to_numpy()).abs().mean()),
+          "direct_mae_pts": float(100 * (direct - planted["uplift"].to_numpy()).abs().mean()),
+          "status": e7_status}
+
+    # E8: anxiety after a drawdown
+    st = ev.store
+    ts = read_truth("truth_stages")
+    day = ((ts["date"].to_numpy(dtype="datetime64[ns]") - st.days[0].to_datetime64()) // np.timedelta64(1, "D"))
+    rows = st.ids.get_indexer(ts["customer_id"])
+    ok = (day >= 0) & (day < len(st.days)) & (rows >= 0)
+    anxious = np.zeros((len(st.ids), len(st.days)), dtype=bool)
+    anxious[rows[ok], day[ok]] = ts["anxious_after_drawdown"].to_numpy(dtype=bool)[ok]
+    f = ev.frame
+    first = pd.Timestamp(f["ts"].min()).normalize()
+    d0 = int((first - st.days[0]).days)
+    score = ev.anxiety[:, d0: len(st.days)]
+    truth = anxious[:, d0:]
+    rng = np.random.default_rng(cfg.world.seed)
+    pick = rng.choice(score.size, min(AUC_SAMPLE, score.size), replace=False)
+    auc = _auc(truth.ravel()[pick], score.ravel()[pick])
+    thr = cfg.policies.pushes.cooling_off_anxiety
+    treated, _ = push_rows(f)
+    idea = treated & (f["action"] == "show_products").to_numpy()
+    fr = st.rows(pd.Index(f["customer_id"]))
+    fd = day_index(st, f["ts"])
+    true_anx = anxious[fr, fd]
+    flagged = f["anxiety"].to_numpy(dtype=float) > thr
+    eng = f["engaged"].to_numpy(dtype=float)
+    red = f["early_redemption"]
+    has_red = red.notna().to_numpy()
+    redv = red.astype(float).to_numpy()
+
+    def by(mask: np.ndarray) -> dict:
+        return {"engaged": float(np.nanmean(eng[idea & mask])) if (idea & mask).any() else None,
+                "early_redemption": float(np.nanmean(redv[idea & mask & has_red])) if (idea & mask & has_red).any()
+                else None, "n": int((idea & mask).sum())}
+
+    target = cfg.models.action.sim_only["anxiety_auc"]
+    auc_met = auc is not None and bool(parse_target(target).met(auc))
+    an = action["anxiety"]
+    met = [auc_met, an["engagement_drop"] < 0, an["early_redemption_rise"] > 0]
+    e8 = {"anxiety_auc": auc, "target": target, "auc_met": auc_met,
+          "true_anxious": by(true_anx), "true_calm": by(~true_anx),
+          "flag_precision": float(true_anx[idea & flagged].mean()) if (idea & flagged).any() else None,
+          "flag_recall": float(flagged[idea & true_anx].mean()) if (idea & true_anx).any() else None,
+          "true_anxious_share_decisions": float(true_anx[idea].mean()) if idea.any() else None,
+          "planted_engagement": float(eff.loc[(eff["effect"] == "E8") & (eff["key_1"] == "idea_push_engagement_uplift"),
+                                              "value"].iloc[0]),
+          "planted_early_redemption": float(eff.loc[(eff["effect"] == "E8")
+                                                    & (eff["key_1"] == "early_redemption_uplift"), "value"].iloc[0]),
+          "status": _status(met)}
+
+    # E10: push fatigue
+    free = int(eff.loc[(eff["effect"] == "E10") & (eff["key_1"] == "free_pushes_per_week"), "value"].iloc[0])
+    per = float(eff.loc[(eff["effect"] == "E10") & (eff["key_1"] == "opt_out_per_extra_push"), "value"].iloc[0])
+    fat = action["fatigue"]
+    knee_ok = fat["knee"] == free
+    ratio = fat["slope"] / per if per else float("nan")
+    slope_ok = 0.5 <= ratio <= 2.0
+    e10 = {"planted_free_pushes": free, "planted_per_extra_push": per, "knee": fat["knee"], "slope": fat["slope"],
+           "slope_ratio": ratio, "knee_ok": bool(knee_ok), "slope_ok": bool(slope_ok),
+           "status": "recovered" if knee_ok and slope_ok else ("partial" if knee_ok or slope_ok else "missed")}
+    return {"e7": e7, "e8": e8, "e10": e10}
+

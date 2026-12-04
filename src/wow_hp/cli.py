@@ -48,9 +48,10 @@ def make_world(
 
 @app.command()
 def train() -> None:
-    """Fit the models for steps 1–6. Built so far: steps 1–5 (M3–M6)."""
+    """Fit the models for steps 1–6 (M3–M7)."""
     from wow_hp.config import load_config
     from wow_hp.models.train import train_steps_1_2
+    from wow_hp.models.train_action import train_step_6
     from wow_hp.models.train_matching import train_step_3
     from wow_hp.models.train_product import train_step_4
     from wow_hp.models.train_stage import train_step_5
@@ -60,21 +61,24 @@ def train() -> None:
     train_step_3(cfg, log=typer.echo)
     train_step_4(cfg, log=typer.echo)
     train_step_5(cfg, log=typer.echo)
+    train_step_6(cfg, log=typer.echo)
 
 
 @app.command()
 def evaluate() -> None:
-    """Run every data-science check; simulation-only checks too when the truth is on disk. Steps 1–5 so far."""
+    """Run every data-science check; simulation-only checks too when the truth is on disk. Steps 1–6."""
     from wow_hp.config import load_config
     from wow_hp.contracts.truth import truth_path
     from wow_hp.evaluation.report_m3 import write_report
     from wow_hp.evaluation.report_m4 import write_report as write_report_m4
     from wow_hp.evaluation.report_m5 import write_report as write_report_m5
     from wow_hp.evaluation.report_m6 import write_report as write_report_m6
+    from wow_hp.evaluation.report_m7 import write_report as write_report_m7
     from wow_hp.evaluation.run import (
         evaluate_step_3,
         evaluate_step_4,
         evaluate_step_5,
+        evaluate_step_6,
         evaluate_steps_1_2,
         save_metrics,
     )
@@ -85,19 +89,27 @@ def evaluate() -> None:
     results["interest"] = evaluate_step_3(cfg, ctx, log=typer.echo)
     results["product"] = evaluate_step_4(cfg, ctx, log=typer.echo)
     results["when"] = evaluate_step_5(cfg, ctx, log=typer.echo)
+    results["action"] = evaluate_step_6(cfg, ctx, log=typer.echo)
     if truth_path("truth_customers").exists():
-        from wow_hp.evaluation.truth_check import check_interest, check_product, check_when, steps_1_2
+        from wow_hp.evaluation.truth_check import (
+            check_action,
+            check_interest,
+            check_product,
+            check_when,
+            steps_1_2,
+        )
 
-        typer.echo("Simulation only: planted vs recovered, steps 1–5")
+        typer.echo("Simulation only: planted vs recovered, steps 1–6")
         results["sim_only"] = steps_1_2(cfg, ctx.tables, ctx.inputs, ctx.segments, ctx.goal_scores,
                                         ctx.concern_scores, ctx.segment_variants)
         results["sim_only"]["interest"] = check_interest(cfg, results["interest"], ctx.matching, ctx.held_out)
         results["sim_only"]["product"] = check_product(cfg, results["product"], ctx.preference, ctx.tables)
         results["sim_only"]["when"] = check_when(cfg, results["when"], ctx.stage)
+        results["sim_only"]["action"] = check_action(cfg, results["action"], ctx.action)
     typer.echo(f"  metrics: {save_metrics(results)}")
-    for write in (write_report, write_report_m4, write_report_m5, write_report_m6):
+    for write in (write_report, write_report_m4, write_report_m5, write_report_m6, write_report_m7):
         typer.echo(f"  report: {write(cfg, results)}")
-    for step in ("who", "matters", "interest", "product", "when"):
+    for step in ("who", "matters", "interest", "product", "when", "action"):
         for r in results[step]["targets"]:
             mark = "met" if r["met"] else "NOT MET"
             typer.echo(f"  {step}.{r['metric']}: {r['value']:.3f} (target {r['target']}) {mark}")
