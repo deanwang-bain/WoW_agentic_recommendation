@@ -19,6 +19,12 @@ Step 3 (M4):
 - E3: the planted pushed products, their pushed share in the top 3 with raw sales and with outcome weighting;
 - E11: matching side only, consolidation against the true "spread across banks" concern. The consent rule is
   step 4 (M5) and the consolidation uplift is step 6 (M7).
+
+Step 4 (M5):
+- E4: does the type preference separate the true yield seekers (yield taste above the median) from the rest,
+  in the direction planted (seekers: structured and deposits; others: funds, ETFs and bonds)?
+- ceiling: the same preference model, also given the true yield taste, segment and concern intensities, on
+  the same split. How much top-1 accuracy the world allows; the bank never has these inputs.
 """
 
 from __future__ import annotations
@@ -34,6 +40,8 @@ from wow_hp.evaluation.interest import HeldOut
 from wow_hp.evaluation.matters import ece
 from wow_hp.features import tables as T
 from wow_hp.features.goals import GoalInputs
+from wow_hp.features.preference import inputs_for, preference_inputs
+from wow_hp.models.preference import fit_preference
 from wow_hp.rules.concerns import fired
 
 
@@ -295,3 +303,59 @@ def check_interest(cfg: Config, interest: dict, art: dict, held: HeldOut) -> dic
         "status": "matching side only: the consent rule is step 4 (M5), the uplift step 6 (M7)",
     }
     return {"e1": e1_out, "e2": e2_out, "e3": e3_out, "e11": e11_out}
+
+
+def check_product(cfg: Config, product: dict, art: dict, t: T.Tables) -> dict:
+    """E4 and the preference ceiling, from the fitted preference model (`preference.joblib`)."""
+    pe = cfg.world.planted_effects.E4_type_preference
+    eff = read_truth("truth_effects")
+    median = float(eff.loc[(eff["effect"] == "E4") & (eff["key_1"] == "yield_taste_median"), "value"].iloc[0])
+    tcust = read_truth("truth_customers").set_index("customer_id")
+    model = art["model"]
+    as_of = pd.Timestamp(art["as_of"])
+    pref = model.predict(preference_inputs(cfg, t, as_of))
+    seeker = (tcust["yield_taste"].reindex(pref.index) > median).to_numpy()
+    lean = (pref[list(pe.yield_seekers_prefer)].sum(axis=1) - pref[list(pe.others_prefer)].sum(axis=1)).to_numpy()
+    groups = {"yield seekers": seeker, "others": ~seeker}
+    predicted = {g: {k: float(v) for k, v in pref[m].mean().items()} for g, m in groups.items()}
+
+    ex = art["examples"]
+    owner_seeker = (tcust["yield_taste"].reindex(ex["customer_id"]) > median).to_numpy()
+    realised = {g: {k: float(v) for k, v in ex.loc[m, "type"].value_counts(normalize=True).items()}
+                for g, m in (("yield seekers", owner_seeker), ("others", ~owner_seeker))}
+
+    def share(d: dict, types: list[str]) -> float:
+        return float(sum(d.get(x, 0.0) for x in types))
+
+    sp, op = list(pe.yield_seekers_prefer), list(pe.others_prefer)
+    direction = (share(predicted["yield seekers"], sp) > share(predicted["others"], sp)
+                 and share(predicted["others"], op) > share(predicted["yield seekers"], op))
+    auc = _auc(seeker, lean)
+    target = parse_target(cfg.models.product.sim_only["yield_seeker_auc"])
+    met = auc is not None and bool(target.met(auc))
+    status = "recovered" if met and direction else ("partial" if direction else "missed")
+
+    # Ceiling: the same model with the true traits and concern intensities at each take-up's month end.
+    split = art["split"].reindex(ex["customer_id"]).to_numpy()
+    x = inputs_for(cfg, t, ex)
+    tc = read_truth("truth_concerns")
+    intensity = pd.DataFrame(index=ex.index, columns=cfg.taxonomy.concern_ids, dtype=float)
+    for when, grp in ex.groupby("as_of"):
+        now = concerns_at(cfg, pd.Timestamp(when), pd.Index(grp["customer_id"].unique()), tc)
+        intensity.loc[grp.index] = now.reindex(grp["customer_id"]).to_numpy()
+    seg = {s: i for i, s in enumerate(cfg.taxonomy.segment_ids)}
+    x_true = x.assign(true_yield_taste=tcust["yield_taste"].reindex(ex["customer_id"]).to_numpy(),
+                      true_segment=tcust["segment"].reindex(ex["customer_id"]).map(seg).to_numpy(),
+                      **{f"true_{c}": intensity[c].astype(float).to_numpy() for c in cfg.taxonomy.concern_ids})
+    tr, te = split == "train", split == "test"
+    ceiling = fit_preference(cfg, x_true[tr], ex.loc[tr, "type"])
+    top1 = float((ceiling.predict(x_true[te]).idxmax(axis=1).to_numpy() == ex.loc[te, "type"].to_numpy()).mean())
+    return {
+        "e4": {"yield_taste_median": median, "seeker_share": float(seeker.mean()), "auc": auc,
+               "target": cfg.models.product.sim_only["yield_seeker_auc"], "direction_right": bool(direction),
+               "predicted": predicted, "realised": realised,
+               "seekers_prefer": sp, "others_prefer": op, "status": status},
+        "ceiling": {"pref_top1": top1, "pref_top1_popular": product["pref_top1_popular"],
+                    "vs_popular": top1 - product["pref_top1_popular"],
+                    "inputs_added": ["true yield taste", "true segment", "true concern intensities"]},
+    }

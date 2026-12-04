@@ -17,9 +17,10 @@ def seed_for(cfg: Config, name: str) -> int:
     return (cfg.world.seed * 1_000_003 + zlib.crc32(name.encode())) % (2**31 - 1)
 
 
-def lgbm(cfg: Config, name: str) -> LGBMClassifier:
-    return LGBMClassifier(**cfg.models.matters.lightgbm, random_state=seed_for(cfg, name), verbose=-1,
-                          deterministic=True, force_row_wise=True)
+def lgbm(cfg: Config, name: str, settings: dict | None = None) -> LGBMClassifier:
+    """Seeded, deterministic LightGBM; `settings` default to `matters.lightgbm`."""
+    return LGBMClassifier(**(cfg.models.matters.lightgbm if settings is None else settings),
+                          random_state=seed_for(cfg, name), verbose=-1, deterministic=True, force_row_wise=True)
 
 
 def models_dir() -> Path:

@@ -34,8 +34,9 @@ See `prompts/00-kickoff.md`.
 - Accept: E1, E2, E3 recovered
 - Done: `reports/m4_matching.md` (E1 and E3 recovered; E2 partial, 3 of 5 planted pairs; see its open items)
 ### M5 Step 4: rules and preference
-- [ ] Rule-based checks with reasons; L3 selection; type-preference model
+- [x] Rule-based checks with reasons; L3 selection; type-preference model
 - Accept: zero breaches, identical replay, preference beats most popular; E4 recovered
+- Done: `reports/m5_product.md` (0 breaches, replay 100%; preference +8 pts, below the +15 target, ceiling +9; E4 partial)
 ### M6 Step 5: stage model
 - [ ] hmmlearn CategoricalHMM, Baum–Welch, rule anchors name states; forward filtering per customer
 - Accept: label-free checks; transition recovery and confusion (sim only); E6 recovered

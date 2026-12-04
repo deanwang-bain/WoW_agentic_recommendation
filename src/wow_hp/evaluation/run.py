@@ -21,12 +21,14 @@ from wow_hp.config import Config, parse_target
 from wow_hp.contracts.outputs import RUN
 from wow_hp.evaluation.interest import HeldOut, interest_checks
 from wow_hp.evaluation.matters import matters_checks
+from wow_hp.evaluation.product import product_checks
 from wow_hp.evaluation.who import who_checks
 from wow_hp.features import tables as T
 from wow_hp.features.goals import GoalInputs, goal_inputs
-from wow_hp.models.common import models_dir
+from wow_hp.models.common import models_dir, seed_for
 from wow_hp.models.train import SEGMENTATION
 from wow_hp.models.train_matching import MATCHING
+from wow_hp.models.train_product import PREFERENCE, STEP4
 
 METRICS = "metrics.json"
 # models.yaml target name -> where the measured value sits in the step's results
@@ -36,6 +38,8 @@ TARGET_VALUES = {
     "matters": {"precision_min": "precision_min", "calibration_error_max": "calibration_error",
                 "coverage": "coverage"},
     "interest": {"hit_at_3_vs_expert_model": "hit_vs_expert", "pushed_share_in_top3_max": "pushed_share"},
+    "product": {"suitability_breaches": "breaches", "replay_identical": "replay_identical",
+                "preference_top1_vs_popular": "pref_top1_vs_popular"},
 }
 
 
@@ -51,6 +55,7 @@ class Context:
     segment_variants: dict[str, pd.Series]  # cluster labels from the input ablation
     matching: dict | None = None  # step 3: the fitted models, profiles and split (`matching.joblib`)
     held_out: HeldOut | None = None  # step 3: held-out profiles and the chosen model's scores
+    preference: dict | None = None  # step 4: the fitted preference model, examples and split
 
 
 def eval_dir() -> Path:
@@ -101,6 +106,25 @@ def evaluate_step_3(cfg: Config, ctx: Context, log: Callable[[str], None] = prin
     interest["targets"] = target_checks(cfg, "interest", interest)
     ctx.matching, ctx.held_out = art, held
     return interest
+
+
+def evaluate_step_4(cfg: Config, ctx: Context, log: Callable[[str], None] = print) -> dict:
+    """Step 4: audit, replay, preference and ordering. Uses `ctx.held_out` from step 3 when it is there."""
+    t = ctx.tables
+    for name in STEP4:
+        if name not in t:
+            t[name] = contracts.read(name, run="history", cfg=cfg)
+    art = joblib.load(models_dir() / PREFERENCE)
+    if pd.Timestamp(art["as_of"]) != T.latest_as_of(t):
+        raise ValueError("the fitted models are from another run; run `uv run wow train` first")
+    log("Checks, step 4: Which product fits")
+    fit = contracts.read("fit", run=RUN, cfg=cfg)
+    matching = contracts.read("matching", run=RUN, cfg=cfg)
+    step4 = {name: t[name] for name in STEP4}
+    product = product_checks(cfg, step4, fit, matching, art, ctx.held_out, seed_for(cfg, "product.replay"), log=log)
+    product["targets"] = target_checks(cfg, "product", product)
+    ctx.preference = art
+    return product
 
 
 def _clean(x):

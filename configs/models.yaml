@@ -81,6 +81,15 @@ interest:
 product:
   preference_model: multiclass_gradient_boosting   # product type preference; never in the pass or block decision
   targets: {suitability_breaches: "== 0", replay_identical: "== 1.0", preference_top1_vs_popular: "+15 pts or better"}
+  # Added in M5. Labels: the product type of each take-up outside WoW; inputs at the month end before it.
+  preference_features: [self_direction_share, trades_per_month, app_sessions_week, rm_contacts_month, family_spend_share,
+                        held_away_share, age, dependants, tier, cka_passed, risk_profile, aum, cash_share, portfolio_yield,
+                        portfolio_risk, holdings_by_type]   # holdings_by_type: share of holdings in each product type
+  preference_weight: 1.0             # order = step 3 score x house view x (preference / base rate of the type) ^ this
+  preference_ratio_bounds: [0.5, 2.0]   # the ratio is clipped to this range: preference reorders, it cannot veto a product
+  lightgbm: {n_estimators: 200, learning_rate: 0.05, num_leaves: 15, min_child_samples: 40, subsample: 0.8,
+             subsample_freq: 1, colsample_bytree: 0.8, reg_lambda: 1.0, n_jobs: 4}
+  sim_only: {yield_seeker_auc: ">= 0.60"}   # E4: preferred-type share separates true yield seekers from the rest
 when:
   model: hidden_markov_model         # hmmlearn CategoricalHMM, 5 states, Baum–Welch, unsupervised
   init: rule_anchors                 # anchor events seed and name the states; never used as training labels

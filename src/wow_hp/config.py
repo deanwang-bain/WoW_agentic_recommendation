@@ -628,6 +628,7 @@ class Policies(_Strict):
     diversity: Diversity
     ticket_size: TicketSize
     house_view: HouseView
+    consent_needed: list[str] = []  # L2 products shown only with data-sharing consent
     stage_gate: dict[str, StageGate]
     pushes: Pushes
     logging: Logging
@@ -769,9 +770,24 @@ class InterestCfg(_Strict):
     sim_only: Targets
 
 
+PREFERENCE_GROUPS = ("holdings_by_type",)  # expand to one input per product type
+
+
 class ProductCfg(_Strict):
     preference_model: str
     targets: Targets
+    preference_features: list[str]
+    preference_weight: float = Field(ge=0)
+    preference_ratio_bounds: tuple[float, float]
+    lightgbm: dict[str, float | int]
+    sim_only: Targets
+
+    @field_validator("preference_ratio_bounds")
+    @classmethod
+    def _bounds(cls, v: tuple[float, float]) -> tuple[float, float]:
+        if not 0 < v[0] <= 1 <= v[1]:
+            raise ValueError("preference_ratio_bounds must be [low, high] with 0 < low <= 1 <= high")
+        return v
 
 
 class WhenCfg(_Strict):
@@ -861,6 +877,8 @@ class Config(_Strict):
         lo, hi = pe.E9_rm_channel.rm_booking_lag_days
         if not 0 <= lo <= hi:
             errors.append("E9 rm_booking_lag_days must be [min, max] with 0 <= min <= max")
+
+        unknown("policies.consent_needed", po.consent_needed, l2)
 
         tiers = set(w.customers.tiers)
         structured = {x.id for x in pr.l2 if x.type == "structured"}

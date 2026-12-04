@@ -226,11 +226,10 @@ def write_report(cfg: Config, r: dict) -> Path:
     if sim and sim["e2"]["status"] != "recovered":
         low = [f"{x['concern_a']} + {x['concern_b']} → {x['l2']} (rank {x['rank_for_l2']})"
                for x in sim["e2"]["pairs"] if not x["met"]]
-        add(f"1. **E2 partial: {', '.join(low)}.** Options: (a) accept and report as partial, since the model "
-            "already scores these customers high through the main effects; (b) measure E2 as the model's joint "
-            "effect (score with both concerns minus the sum of each alone), which credits main effects too; "
-            "(c) fit pair terms on the probability scale, as the simulator adds them. Nothing was changed to move "
-            "this number; your call.")
+        add(f"1. **E2 partial (decided after M4: accepted and reported as partial): {', '.join(low)}.** The "
+            "measure stays the pair term's own rank. Not taken: measuring the joint effect instead (it would credit "
+            "main effects too), or fitting pair terms on the probability scale. Nothing was changed to move this "
+            "number.")
     bc = it["by_cutoff"]
     half = len(bc) // 2
     gap = [sum(c["chosen"] - c["expert"] for c in part) / len(part) * 100 for part in (bc[:half], bc[half:])]

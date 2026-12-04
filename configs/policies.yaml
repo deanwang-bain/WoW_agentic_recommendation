@@ -6,6 +6,7 @@ concentration_limit: 0.20            # block products that add to an exposure ab
 diversity: {max_per_l1_in_top3: 1}
 ticket_size: {use_investable_cash: true}
 house_view: {underweight_multiplier: 0.7}
+consent_needed: [consolidation]      # added in M5: shown only with data-sharing consent, so held-away wealth is visible (E11)
 
 stage_gate:                          # what each stage allows WoW to show
   monitor_review: {show_products: false, action: "Personalized triggers: quiet unless something matters"}

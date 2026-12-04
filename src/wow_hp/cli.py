@@ -48,39 +48,45 @@ def make_world(
 
 @app.command()
 def train() -> None:
-    """Fit the models for steps 1–6. Built so far: steps 1–3 (M3–M4)."""
+    """Fit the models for steps 1–6. Built so far: steps 1–4 (M3–M5)."""
     from wow_hp.config import load_config
     from wow_hp.models.train import train_steps_1_2
     from wow_hp.models.train_matching import train_step_3
+    from wow_hp.models.train_product import train_step_4
 
     cfg = load_config()
     train_steps_1_2(cfg, log=typer.echo)
     train_step_3(cfg, log=typer.echo)
+    train_step_4(cfg, log=typer.echo)
 
 
 @app.command()
 def evaluate() -> None:
-    """Run every data-science check; simulation-only checks too when the truth is on disk. Steps 1–3 so far."""
+    """Run every data-science check; simulation-only checks too when the truth is on disk. Steps 1–4 so far."""
     from wow_hp.config import load_config
     from wow_hp.contracts.truth import truth_path
     from wow_hp.evaluation.report_m3 import write_report
     from wow_hp.evaluation.report_m4 import write_report as write_report_m4
-    from wow_hp.evaluation.run import evaluate_step_3, evaluate_steps_1_2, save_metrics
+    from wow_hp.evaluation.report_m5 import write_report as write_report_m5
+    from wow_hp.evaluation.run import evaluate_step_3, evaluate_step_4, evaluate_steps_1_2, save_metrics
     from wow_hp.features import tables as T
 
     cfg = load_config()
     results, ctx = evaluate_steps_1_2(cfg, log=typer.echo, tables=T.load(cfg, [*T.STEP12, "takeup"]))
     results["interest"] = evaluate_step_3(cfg, ctx, log=typer.echo)
+    results["product"] = evaluate_step_4(cfg, ctx, log=typer.echo)
     if truth_path("truth_customers").exists():
-        from wow_hp.evaluation.truth_check import check_interest, steps_1_2
+        from wow_hp.evaluation.truth_check import check_interest, check_product, steps_1_2
 
-        typer.echo("Simulation only: planted vs recovered, steps 1–3")
+        typer.echo("Simulation only: planted vs recovered, steps 1–4")
         results["sim_only"] = steps_1_2(cfg, ctx.tables, ctx.inputs, ctx.segments, ctx.goal_scores,
                                         ctx.concern_scores, ctx.segment_variants)
         results["sim_only"]["interest"] = check_interest(cfg, results["interest"], ctx.matching, ctx.held_out)
+        results["sim_only"]["product"] = check_product(cfg, results["product"], ctx.preference, ctx.tables)
     typer.echo(f"  metrics: {save_metrics(results)}")
-    typer.echo(f"  reports: {write_report(cfg, results)}, {write_report_m4(cfg, results)}")
-    for step in ("who", "matters", "interest"):
+    for path in (write_report(cfg, results), write_report_m4(cfg, results), write_report_m5(cfg, results)):
+        typer.echo(f"  report: {path}")
+    for step in ("who", "matters", "interest", "product"):
         for r in results[step]["targets"]:
             mark = "met" if r["met"] else "NOT MET"
             typer.echo(f"  {step}.{r['metric']}: {r['value']:.3f} (target {r['target']}) {mark}")

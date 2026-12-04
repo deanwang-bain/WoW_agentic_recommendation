@@ -48,6 +48,8 @@ class HeldOut:
     examples: pd.DataFrame  # customer_id, cutoff, one column per concern
     score: np.ndarray  # profiles x L2
     l2: list[str]
+    good: np.ndarray  # profiles x L2: a kept take-up followed in the window
+    popularity: np.ndarray  # L2: take-ups among training customers (the tie-break)
 
 
 def interest_checks(cfg: Config, t: T.Tables, art: dict, log=print) -> tuple[dict, HeldOut]:
@@ -134,7 +136,7 @@ def interest_checks(cfg: Config, t: T.Tables, art: dict, log=print) -> tuple[dic
         "campaign_good_share": _campaign_outcomes(t, ic.campaign_products),
         "consolidation": _consolidation(cfg, t, ex[test], parts["score"], yg[test], l2, pop),
     }
-    return out, HeldOut(ex[test].reset_index(drop=True), parts["score"], list(l2))
+    return out, HeldOut(ex[test].reset_index(drop=True), parts["score"], list(l2), yg[test], pop)
 
 
 def _campaign_outcomes(t: T.Tables, products: list[str]) -> dict:

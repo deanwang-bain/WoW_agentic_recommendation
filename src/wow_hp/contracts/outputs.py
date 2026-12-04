@@ -1,4 +1,4 @@
-"""Pandera schemas for model outputs: what steps 1–3 produce for every customer (M3, M4).
+"""Pandera schemas for model outputs: what steps 1–4 produce for every customer (M3–M5).
 
 These are derived tables, not inputs: they are the same whether the inputs are synthetic or real. They sit
 under `data/models/` and go through the same validated read and write as the observable tables. Rule-based
@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from pandera.pandas import Check, Column, DataFrameSchema
 
-from wow_hp.config import Config
+from wow_hp.config import PRODUCT_TYPES, Config
 
 RUN = "models"  # data/models/
-SPLITS = ("train", "test", "unlabelled")  # goal scores: fact-finds used in training, held out, or none on file
+SPLITS = ("train", "test", "unlabelled")
+OUTCOMES = ("pick", "route", "blocked", "held", "down", "pass")  # step 4, per customer and L2 (see rules/suitability.py)  # goal scores: fact-finds used in training, held out, or none on file
 
 
 def _schema(columns: dict[str, Column], unique: list[str] | None = None) -> DataFrameSchema:
@@ -75,8 +76,36 @@ def output_schemas(cfg: Config) -> dict[str, DataFrameSchema]:
         "expert": Column(bool),  # the expert model links the product to a concern the customer has
     }, unique=["customer_id", "l2"])
 
+    type_preference = _schema({
+        "customer_id": Column(str),
+        "as_of": Column("datetime64[ns]"),
+        "type": Column(str, Check.isin(list(PRODUCT_TYPES))),
+        "share": _share(),  # AI-based: predicted share of the customer's take-ups in this product type
+    }, unique=["customer_id", "type"])
+
+    l1 = [x.id for x in cfg.products.l1]
+    fit = _schema({
+        "customer_id": Column(str),
+        "as_of": Column("datetime64[ns]"),
+        "l2": Column(str, Check.isin(l2)),
+        "l1": Column(str, Check.isin(l1)),
+        "step3_rank": Column(int, Check.ge(1)),
+        "score": _share(),  # step 3 score
+        "order_score": Column(float, Check.ge(0)),  # step 3 score x house view x type preference
+        "risk_ok": Column(bool),  # rule-based checks, as of the month end
+        "concentration_ok": Column(bool),
+        "cka_ok": Column(bool),
+        "consent_ok": Column(bool),
+        "ticket_ok": Column(bool),
+        "house_view_down": Column(bool),
+        "outcome": Column(str, Check.isin(list(OUTCOMES))),
+        "pick": Column("Int64", Check.in_range(1, cfg.models.interest.top_n), nullable=True),  # shown, in order
+        "l3": Column(str, nullable=True),  # the L3 product shown
+        "reason": Column(str, Check.str_length(min_value=1)),
+    }, unique=["customer_id", "l2"])
+
     return {"segments": segments, "goal_scores": goal_scores, "concern_scores": concern_scores,
-            "matching": matching}
+            "matching": matching, "type_preference": type_preference, "fit": fit}
 
 
-__all__ = ["RUN", "SPLITS", "output_schemas"]
+__all__ = ["OUTCOMES", "RUN", "SPLITS", "output_schemas"]
