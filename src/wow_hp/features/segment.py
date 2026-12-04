@@ -15,11 +15,12 @@ from wow_hp.features.tables import Tables, ages, at, customer_ids, l1_mix
 MIX_PREFIX = "mix_"
 
 
-def segment_features(cfg: Config, t: Tables, as_of: pd.Timestamp) -> pd.DataFrame:
+def segment_features(cfg: Config, t: Tables, as_of: pd.Timestamp, features: list[str] | None = None) -> pd.DataFrame:
+    """The inputs in `who.features` (or `features`, for the input ablation), one row per customer."""
     ids = customer_ids(t)
     pf = at(t["profile_features"], as_of, ids)
     out = pd.DataFrame(index=ids)
-    for f in cfg.models.who.features:
+    for f in features or cfg.models.who.features:
         if f == "product_mix":
             mix = l1_mix(t, as_of, ids, [x.id for x in cfg.products.l1])
             out = out.join(mix.add_prefix(MIX_PREFIX))

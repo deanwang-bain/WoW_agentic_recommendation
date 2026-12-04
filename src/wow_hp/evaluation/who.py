@@ -9,7 +9,7 @@
   deviations (Mahalanobis). Above 2, even the closest two segments are two spreads apart.
 The same checks run for the k-means baseline and for every covariance type in `who.covariance_compared`.
 Two diagnostics explain the numbers: each segment's average profile (what the dashboard shows next to a
-customer), and the segmentation refitted without some inputs, to see which inputs blur the segments.
+customer), and the segmentation refitted on other input sets, to see which inputs blur the segments.
 """
 
 from __future__ import annotations
@@ -20,8 +20,9 @@ from scipy.optimize import linear_sum_assignment
 from sklearn.metrics import silhouette_score
 
 from wow_hp.config import Config
+from wow_hp.contracts import DERIVED_FEATURES
 from wow_hp.features import tables as T
-from wow_hp.features.segment import MIX_PREFIX, naming_profile, segment_features
+from wow_hp.features.segment import naming_profile, segment_features
 from wow_hp.models.common import seed_for
 from wow_hp.models.segmentation import SegmentModel, fit_segments, make_model
 
@@ -79,24 +80,33 @@ def _metrics(cfg: Config, model: SegmentModel, x: pd.DataFrame) -> dict:
             "smallest_share": float(shares.min()), "segment_share": seg_share.round(4).to_dict()}
 
 
-# Input groups dropped in the ablation: tenure, the product mix, or both (behaviour only).
-VARIANTS = {"without tenure": ("tenure",), "without product mix": (MIX_PREFIX,),
-            "behaviour only": ("tenure", MIX_PREFIX)}
+def variant_features(cfg: Config) -> dict[str, list[str]]:
+    """Input sets for the ablation: each derived input (`DERIVED_FEATURES`) taken out if used, added if not,
+    and behaviour alone (`profile_features` columns only)."""
+    base = list(cfg.models.who.features)
+    out: dict[str, list[str]] = {}
+    for f in DERIVED_FEATURES:
+        label = f.replace("_", " ")
+        out[f"without {label}" if f in base else f"with {label}"] = (
+            [x for x in base if x != f] if f in base else [*base, f])
+    behaviour = [x for x in base if x not in DERIVED_FEATURES]
+    if behaviour != base and behaviour not in out.values():
+        out["behaviour only"] = behaviour
+    return out
 
 
-def variants(cfg: Config, t: T.Tables, x: pd.DataFrame) -> tuple[list[dict], dict[str, pd.Series]]:
-    """Refit without some inputs; silhouette is measured in each variant's own input space."""
+def variants(cfg: Config, t: T.Tables) -> tuple[list[dict], dict[str, pd.Series]]:
+    """Refit on other input sets; silhouette is measured in each variant's own input space."""
     as_of = T.latest_as_of(t)
     rows, labels = [], {}
-    for name, drop in VARIANTS.items():
-        keep = [c for c in x.columns if not any(c == d or c.startswith(d) for d in drop)]
-        xv = x[keep]
+    for name, feats in variant_features(cfg).items():
+        xv = segment_features(cfg, t, as_of, feats)
         m = fit_segments(cfg, xv, naming_profile(cfg, t, as_of, xv))
         lab = m.clusters(xv)
         z = m.transform(xv)
-        rows.append({"variant": name, "inputs": keep, "silhouette": silhouette(cfg, z, lab),
+        rows.append({"variant": name, "inputs": feats, "silhouette": silhouette(cfg, z, lab),
                      "smallest_share": float(np.bincount(lab, minlength=cfg.models.who.k).min() / len(lab))})
-        labels[name] = pd.Series(lab, index=x.index)
+        labels[name] = pd.Series(lab, index=xv.index)
     return rows, labels
 
 
@@ -136,5 +146,5 @@ def who_checks(cfg: Config, t: T.Tables, gmm: SegmentModel, km: SegmentModel,
     out["covariance_compared"] = compared
     out["profiles"] = segment_profiles(cfg, t, gmm, x)
     log("  step 1: refits without some inputs (ablation)")
-    out["variants"], labels = variants(cfg, t, x)
+    out["variants"], labels = variants(cfg, t)
     return out, labels

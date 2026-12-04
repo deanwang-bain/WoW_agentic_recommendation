@@ -58,8 +58,8 @@ def write_report(cfg: Config, r: dict) -> Path:
     add("## Step 1, Who you are\n")
     add("**Rule-based:** tier, life stage and the main holding, as the RM tool shows them "
         "(`models.yaml: who.rule_based`). **AI-based:** "
-        f"{who['model']} on 90 days of behaviour (`profile_features`), the product mix and tenure. "
-        "Counts and tenure enter as log(1 + x), the product mix (nine L1 shares) as its first "
+        f"{who['model']} on {_inputs(cfg)}. "
+        "Counts enter as log(1 + x), the product mix (nine L1 shares) as its first "
         f"{cfg.models.who.mix_components} principal components, and every input is standardized. "
         "No labels are used. Segments are then named without labels: each segment's average profile is "
         "scored against the business description in `who.names` and names are matched one to one.\n")
@@ -110,7 +110,7 @@ def write_report(cfg: Config, r: dict) -> Path:
     add("Full and diagonal covariance win on BIC but put whole components on the spikes at zero in the "
         "count features (no trades, no RM contact), so their segments do not separate (silhouette below 0.1). "
         "Tied covariance was chosen on silhouette, without looking at the truth.\n")
-    rows = [["all inputs (chosen)", _f(who["silhouette"]), _pct(who["smallest_share"]),
+    rows = [["chosen inputs", _f(who["silhouette"]), _pct(who["smallest_share"]),
              *([_f(sw["ari"]["ai"])] if sim else [])]]
     rows += [[v["variant"], _f(v["silhouette"]), _pct(v["smallest_share"]),
               *([_f(sw["ari"].get(v["variant"]))] if sim else [])] for v in who["variants"]]
@@ -214,20 +214,27 @@ def write_report(cfg: Config, r: dict) -> Path:
     out += _choices(cfg)
     out += _findings(r)
     add("## Open items\n")
-    add("1. **Silhouette below target.** Options: keep the inputs and the target and report it; drop tenure from "
-        "`who.features` (higher silhouette, same agreement with the truth); add RM coverage as an input or "
-        "segment only customers with an RM; or revisit the 0.35 target for overlapping behaviour. "
-        "Not changed without your decision.")
+    add("1. **Silhouette below target (decided after M3).** Tenure was dropped from `who.features`: it is not "
+        "behaviour and carries no segment structure. The 0.35 target stays and is reported as not met. RM "
+        "coverage was not added as an input: it would segment by service model, not behaviour.")
     add("2. **The language-model text path** (`genai.yaml`) is not built; the keyword fallback runs. The keywords "
         "were written knowing the synthetic phrasing, so text results here are an upper bound.")
     add("3. **Dashboard fields (M8).** For goals, `value` = AI-based score and `conf` = the same probability; "
         "stated goals show value 1 with their priority. For concerns, a rule that fires is shown as rule-based; "
-        "otherwise the AI-based score, with the latest matching text as evidence. To confirm at M8.")
+        "otherwise the AI-based score, with the latest matching text as evidence. Agreed; built at M8.")
     add("")
     path = repo_root() / "reports" / "m3_models.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
     return path
+
+
+def _inputs(cfg: Config) -> str:
+    """The segment inputs in words, from `who.features`."""
+    derived = {"product_mix": "the product mix", "tenure": "tenure"}
+    feats = cfg.models.who.features
+    parts = ["90 days of behaviour (`profile_features`)"] + [derived[f] for f in feats if f in derived]
+    return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]
 
 
 def _choices(cfg: Config) -> list[str]:
@@ -237,8 +244,9 @@ def _choices(cfg: Config) -> list[str]:
         ("1. **Model outputs are contract tables.** New schemas in `contracts/outputs.py` for `segments`, "
         "`goal_scores` and `concern_scores` (`data/models/`), validated on write like every other table. "
         "No existing contract changed."),
-        ("2. **Inputs to the segment model.** As listed in `who.features`; counts and tenure as log(1 + x), the "
-        f"product mix as {w.mix_components} principal components, all standardized."),
+        ("2. **Inputs to the segment model.** As listed in `who.features`; counts as log(1 + x), the "
+        f"product mix as {w.mix_components} principal components, all standardized. Tenure was in the list at "
+        "first and was dropped after the first M3 run (open item 1)."),
         (f"3. **Covariance: {w.covariance_type}**, chosen on silhouette among {', '.join(w.covariance_compared)} "
         "(table above). The truth was not used to choose."),
         ("4. **Naming without labels.** `who.names` writes each segment's business description in observable "
@@ -274,11 +282,11 @@ def _findings(r: dict) -> list[str]:
                "Without an RM, delegators and preservers look alike in behaviour (low app use, few trades, no RM "
                "contact), so the mixture separates RM coverage rather than the two true segments."
                + (" The confusion table shows the effect." if sim else ""))
-    best = max(who["variants"], key=lambda v: v["silhouette"])
-    out.append(f"- **Silhouette {who['silhouette']:.2f}.** Tenure carries no segment structure and the product "
-               f"mix overlaps across segments; the best variant ({best['variant']}) reaches {best['silhouette']:.2f}. "
-               "Behaviour is continuous and segments overlap at the edges, so a silhouette of 0.35 may be "
-               "out of reach; stability and agreement with the truth are high.")
+    refits = "; ".join(f"{v['variant']} {v['silhouette']:.2f}" for v in who["variants"])
+    out.append(f"- **Silhouette {who['silhouette']:.2f}.** Refits on other inputs: {refits}. The product mix stays "
+               "although it lowers silhouette: what customers choose to hold is behaviour. Behaviour is continuous "
+               "and segments overlap at the edges, so a silhouette of 0.35 may be out of reach; stability is high"
+               + (" and so is agreement with the truth." if sim else "."))
     nt = {x["goal"]: x for x in mat["without_text"]["per_goal"]}
     worst = min(nt.values(), key=lambda x: x["recall"])
     out.append(f"- **Goal models are near perfect because the synthetic text is clean.** Avatar asks and RM notes "

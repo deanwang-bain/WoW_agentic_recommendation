@@ -8,9 +8,9 @@ As of 2026-12-31, 20,000 customers. Seed 20261203. Numbers come from `data/eval/
 
 | Check | Value | Target | Status |
 |---|---|---|---|
-| Step 1 silhouette | 0.226 | >= 0.35 | **not met** |
+| Step 1 silhouette | 0.282 | >= 0.35 | **not met** |
 | Step 1 month_on_month_stability | 0.958 | >= 0.85 | met |
-| Step 1 smallest_segment_share | 0.121 | >= 0.05 | met |
+| Step 1 smallest_segment_share | 0.122 | >= 0.05 | met |
 | Step 2 precision_min | 0.969 | >= 0.70 | met |
 | Step 2 calibration_error_max | 0.006 | <= 0.05 | met |
 | Step 2 coverage | 1.000 | >= 0.90 | met |
@@ -21,27 +21,27 @@ Not met: silhouette. See the findings below; nothing in the simulator was change
 
 ## Step 1, Who you are
 
-**Rule-based:** tier, life stage and the main holding, as the RM tool shows them (`models.yaml: who.rule_based`). **AI-based:** Gaussian mixture (tied covariance, k = 5) on 90 days of behaviour (`profile_features`), the product mix and tenure. Counts and tenure enter as log(1 + x), the product mix (nine L1 shares) as its first 2 principal components, and every input is standardized. No labels are used. Segments are then named without labels: each segment's average profile is scored against the business description in `who.names` and names are matched one to one.
+**Rule-based:** tier, life stage and the main holding, as the RM tool shows them (`models.yaml: who.rule_based`). **AI-based:** Gaussian mixture (tied covariance, k = 5) on 90 days of behaviour (`profile_features`) and the product mix. Counts enter as log(1 + x), the product mix (nine L1 shares) as its first 2 principal components, and every input is standardized. No labels are used. Segments are then named without labels: each segment's average profile is scored against the business description in `who.names` and names are matched one to one.
 
 | Check | Gaussian mixture | k-means baseline | Target |
 |---|---|---|---|
-| Silhouette | 0.226 | 0.227 | >= 0.35 |
+| Silhouette | 0.282 | 0.283 | >= 0.35 |
 | Month-on-month stability | 0.958 | 0.952 | >= 0.85 |
-| Smallest segment share | 0.121 | 0.128 | >= 0.05 |
+| Smallest segment share | 0.122 | 0.128 | >= 0.05 |
 | Separation (closest centres, in within-segment spreads) | 4.01 | 4.06 | – |
 | Mean membership probability of the assigned segment | 0.963 | – | – |
-| Adjusted Rand vs truth (simulation only) | 0.696 | 0.694 | >= 0.60 |
+| Adjusted Rand vs truth (simulation only) | 0.696 | 0.695 | >= 0.60 |
 | Named segment = true segment (simulation only) | 79% | 78% | – |
 
-Stability refits the model at each month end and matches consecutive fits by overlap: 2026-10-31 95.9%, 2026-11-30 95.8%, 2026-12-31 95.8%.
+Stability refits the model at each month end and matches consecutive fits by overlap: 2026-10-31 95.9%, 2026-11-30 95.7%, 2026-12-31 95.8%.
 
 ### Segment profiles
 
 | AI-based segment | Share | True share (sim only) | Self-direction | Trades/month | Sessions/week | RM contacts/month | Family spend | Deposits | Equities | Age | Has an RM |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| accumulator | 26% | 25% | 0.79 | 5.18 | 7.54 | 0.36 | 0.12 | 0.05 | 0.41 | 38 | 68% |
+| accumulator | 26% | 25% | 0.79 | 5.18 | 7.53 | 0.36 | 0.12 | 0.05 | 0.41 | 38 | 68% |
 | delegator | 24% | 20% | 0.25 | 1.16 | 2.65 | 1.95 | 0.08 | 0.34 | 0.11 | 60 | 100% |
-| planner | 16% | 20% | 0.62 | 2.23 | 4.64 | 0.85 | 0.28 | 0.10 | 0.27 | 42 | 71% |
+| planner | 16% | 20% | 0.62 | 2.23 | 4.65 | 0.85 | 0.28 | 0.10 | 0.27 | 42 | 71% |
 | preserver | 12% | 15% | 0.78 | 1.00 | 2.72 | 0.05 | 0.08 | 0.19 | 0.13 | 59 | 10% |
 | trader | 21% | 21% | 0.93 | 20.03 | 12.95 | 0.14 | 0.03 | 0.01 | 0.52 | 34 | 68% |
 | All | 100% | 100% | 0.66 | 6.28 | 6.41 | 0.74 | 0.11 | 0.14 | 0.30 | 46 | 69% |
@@ -50,19 +50,18 @@ Stability refits the model at each month end and matches consecutive fits by ove
 
 | Covariance | Silhouette | BIC | Smallest segment |
 |---|---|---|---|
-| full | 0.037 | 247,145 | 6% |
-| tied (chosen) | 0.226 | 359,555 | 12% |
-| diag | 0.070 | 272,312 | 6% |
-| spherical | 0.226 | 379,311 | 12% |
+| full | 0.082 | 179,129 | 3% |
+| tied (chosen) | 0.282 | 302,684 | 12% |
+| diag | 0.083 | 215,435 | 6% |
+| spherical | 0.279 | 309,383 | 12% |
 
 Full and diagonal covariance win on BIC but put whole components on the spikes at zero in the count features (no trades, no RM contact), so their segments do not separate (silhouette below 0.1). Tied covariance was chosen on silhouette, without looking at the truth.
 
 | Inputs | Silhouette | Smallest segment | ARI vs truth (sim only) |
 |---|---|---|---|
-| all inputs (chosen) | 0.226 | 12% | 0.696 |
-| without tenure | 0.282 | 12% | 0.696 |
-| without product mix | 0.249 | 12% | 0.612 |
-| behaviour only | 0.336 | 11% | 0.610 |
+| chosen inputs | 0.282 | 12% | 0.696 |
+| without product mix | 0.336 | 11% | 0.610 |
+| with tenure | 0.226 | 12% | 0.696 |
 
 ### Rule-based segment
 
@@ -74,11 +73,11 @@ Simulation only: 104 distinct rule-based segments; adjusted Rand vs the true beh
 
 | AI-based \ true | accumulator | delegator | planner | preserver | trader |
 |---|---|---|---|---|---|
-| accumulator | 4,811 | 32 | 379 | 4 | 59 |
-| delegator | 9 | 2,696 | 183 | 1,991 | 0 |
-| planner | 60 | 16 | 3,196 | 0 | 0 |
-| preserver | 61 | 1,230 | 193 | 946 | 0 |
-| trader | 81 | 0 | 0 | 0 | 4,053 |
+| accumulator | 4,809 | 32 | 378 | 4 | 57 |
+| delegator | 9 | 2,696 | 183 | 1,990 | 0 |
+| planner | 62 | 16 | 3,196 | 0 | 0 |
+| preserver | 60 | 1,230 | 194 | 947 | 0 |
+| trader | 82 | 0 | 0 | 0 | 4,055 |
 
 ## Step 2, What matters to you
 
@@ -173,7 +172,7 @@ Rule-based concerns at 2026-06-30 (before the logged months) and at 2026-12-31:
 ## Choices made in M3
 
 1. **Model outputs are contract tables.** New schemas in `contracts/outputs.py` for `segments`, `goal_scores` and `concern_scores` (`data/models/`), validated on write like every other table. No existing contract changed.
-2. **Inputs to the segment model.** As listed in `who.features`; counts and tenure as log(1 + x), the product mix as 2 principal components, all standardized.
+2. **Inputs to the segment model.** As listed in `who.features`; counts as log(1 + x), the product mix as 2 principal components, all standardized. Tenure was in the list at first and was dropped after the first M3 run (open item 1).
 3. **Covariance: tied**, chosen on silhouette among full, tied, diag, spherical (table above). The truth was not used to choose.
 4. **Naming without labels.** `who.names` writes each segment's business description in observable terms (higher or lower than other segments); age is used for naming only, never as an input.
 5. **Rule-based segment** = tier · life stage · main holding (`who.rule_based`).
@@ -187,14 +186,14 @@ Rule-based concerns at 2026-06-30 (before the logged months) and at 2026-12-31:
 ## Findings and surprises
 
 - **RM coverage splits the RM-led customers.** The segment named preserver has an RM for 10% of customers, against 100% in the best-covered segment. Without an RM, delegators and preservers look alike in behaviour (low app use, few trades, no RM contact), so the mixture separates RM coverage rather than the two true segments. The confusion table shows the effect.
-- **Silhouette 0.23.** Tenure carries no segment structure and the product mix overlaps across segments; the best variant (behaviour only) reaches 0.34. Behaviour is continuous and segments overlap at the edges, so a silhouette of 0.35 may be out of reach; stability and agreement with the truth are high.
+- **Silhouette 0.28.** Refits on other inputs: without product mix 0.34; with tenure 0.23. The product mix stays although it lowers silhouette: what customers choose to hold is behaviour. Behaviour is continuous and segments overlap at the edges, so a silhouette of 0.35 may be out of reach; stability is high and so is agreement with the truth.
 - **Goal models are near perfect because the synthetic text is clean.** Avatar asks and RM notes name true concerns, and every goal follows from a concern or a behavioural signal. Without text, the lowest recall is 0.55 (legacy); real text will sit in between.
 - **AI-based concerns add value only where the rule cannot judge.** Where every rule input is on file, the concern model reproduces the rule (AUC vs the rule 1.0). The gain is for customers without a fact-find (idle cash, income shortfall) and for the three concerns with no rule.
 - **Old mentions go stale.** For idle_cash, protection_short, adding text mentions to the AI-based flag raises recall but cuts precision: customers said it when they had the concern, then a take-up resolved it (the text uses the starting concerns, as agreed in M2).
 
 ## Open items
 
-1. **Silhouette below target.** Options: keep the inputs and the target and report it; drop tenure from `who.features` (higher silhouette, same agreement with the truth); add RM coverage as an input or segment only customers with an RM; or revisit the 0.35 target for overlapping behaviour. Not changed without your decision.
+1. **Silhouette below target (decided after M3).** Tenure was dropped from `who.features`: it is not behaviour and carries no segment structure. The 0.35 target stays and is reported as not met. RM coverage was not added as an input: it would segment by service model, not behaviour.
 2. **The language-model text path** (`genai.yaml`) is not built; the keyword fallback runs. The keywords were written knowing the synthetic phrasing, so text results here are an upper bound.
-3. **Dashboard fields (M8).** For goals, `value` = AI-based score and `conf` = the same probability; stated goals show value 1 with their priority. For concerns, a rule that fires is shown as rule-based; otherwise the AI-based score, with the latest matching text as evidence. To confirm at M8.
+3. **Dashboard fields (M8).** For goals, `value` = AI-based score and `conf` = the same probability; stated goals show value 1 with their priority. For concerns, a rule that fires is shown as rule-based; otherwise the AI-based score, with the latest matching text as evidence. Agreed; built at M8.
 

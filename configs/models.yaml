@@ -4,7 +4,8 @@
 who:
   model: gaussian_mixture            # sklearn GaussianMixture; k-means as a baseline
   k: 5
-  features: [self_direction_share, trades_per_month, app_sessions_week, rm_contacts_month, family_spend_share, product_mix, tenure]
+  features: [self_direction_share, trades_per_month, app_sessions_week, rm_contacts_month, family_spend_share, product_mix]
+  # tenure dropped after M3: it is not behaviour and carries no segment structure (reports/m3_models.md)
   window_days: 90
   targets: {silhouette: ">= 0.35", month_on_month_stability: ">= 0.85", smallest_segment_share: ">= 0.05"}
   sim_only: {adjusted_rand_vs_truth: ">= 0.60"}

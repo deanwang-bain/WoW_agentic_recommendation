@@ -79,7 +79,7 @@ def test_concern_rules_read_only_contract_fields(cfg: Config) -> None:
 
 def test_step1_features_and_e5_signals_are_observable(cfg: Config) -> None:
     columns = set(contracts.schema("profile_features", cfg).columns)
-    assert set(cfg.models.who.features) - columns == set(contracts.DERIVED_FEATURES)
+    assert set(cfg.models.who.features) - columns <= set(contracts.DERIVED_FEATURES)  # tenure: ablation only
     signals = {s for v in cfg.world.planted_effects.E5_unstated_goals.signals.values() for s in v}
     assert signals - columns == set(contracts.DERIVED_SIGNALS)
 
