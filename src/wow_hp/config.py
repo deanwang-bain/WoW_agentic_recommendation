@@ -744,6 +744,12 @@ class MattersCfg(_Strict):
         return v
 
 
+class InterestTuning(_Strict):
+    validation_share: float = Field(gt=0, lt=1)
+    k_neighbours: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
+    people_like_you_weight: list[Annotated[float, Field(ge=0, le=1)]] = Field(min_length=1)
+
+
 class InterestCfg(_Strict):
     model: str
     k_neighbours: int = Field(ge=1)
@@ -751,6 +757,16 @@ class InterestCfg(_Strict):
     baselines: list[str]
     holdout_share: float = Field(gt=0, lt=1)
     targets: Targets
+    cutoff_every_months: int = Field(ge=1)
+    window_days: int = Field(gt=0)
+    tuning: InterestTuning
+    neighbour_prior: float = Field(ge=0)
+    regularization_c: float = Field(gt=0)
+    top_n: int = Field(ge=1)
+    n_jobs: int = Field(ge=1)
+    held_away_bands: list[Annotated[float, Field(gt=0, lt=1)]]
+    campaign_products: list[str]
+    sim_only: Targets
 
 
 class ProductCfg(_Strict):
@@ -900,6 +916,7 @@ class Config(_Strict):
             unknown(f"models.who.names.{seg}", sig, names_known)
         exactly("models.matters.keywords", mo.matters.keywords, concerns)
         unknown("models.matters.pension.l2", {mo.matters.pension.l2}, l2)
+        unknown("models.interest.campaign_products", mo.interest.campaign_products, l2)
         if errors:
             raise ValueError("config files disagree:\n  " + "\n  ".join(errors))
         return self

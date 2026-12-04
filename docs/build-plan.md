@@ -29,9 +29,10 @@ See `prompts/00-kickoff.md`.
 - Accept: precision, recall and calibration per goal; E5 recovered
 - Done: `reports/m3_models.md` (silhouette below target; see its open items)
 ### M4 Step 3: matching
-- [ ] Expert model baseline; neighbourhood CF on concern profiles, raw and outcome-weighted; combination signal
-- [ ] Hold-out evaluation: hit rate and precision in top 3, pushed share; lift heatmap
+- [x] Expert model baseline; neighbourhood CF on concern profiles, raw and outcome-weighted; combination signal
+- [x] Hold-out evaluation: hit rate and precision in top 3, pushed share; lift heatmap
 - Accept: E1, E2, E3 recovered
+- Done: `reports/m4_matching.md` (E1 and E3 recovered; E2 partial, 3 of 5 planted pairs; see its open items)
 ### M5 Step 4: rules and preference
 - [ ] Rule-based checks with reasons; L3 selection; type-preference model
 - Accept: zero breaches, identical replay, preference beats most popular; E4 recovered

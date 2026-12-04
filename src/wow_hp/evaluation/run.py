@@ -1,4 +1,5 @@
-"""`wow evaluate`, steps 1–2: the label-free and fact-find checks, targets from `models.yaml`, saved results.
+"""`wow evaluate`: steps 1–2 (label-free and fact-find checks) and step 3 (held-out take-ups), targets from
+`models.yaml`, saved results.
 
 Results go to `data/eval/metrics.json`, one key per step, so the dashboard export reads numbers and never
 computes them. Simulation-only checks live in `truth_check.py` and are added by the CLI when truth exists.
@@ -18,12 +19,14 @@ import pandas as pd
 from wow_hp import contracts
 from wow_hp.config import Config, parse_target
 from wow_hp.contracts.outputs import RUN
+from wow_hp.evaluation.interest import HeldOut, interest_checks
 from wow_hp.evaluation.matters import matters_checks
 from wow_hp.evaluation.who import who_checks
 from wow_hp.features import tables as T
 from wow_hp.features.goals import GoalInputs, goal_inputs
 from wow_hp.models.common import models_dir
 from wow_hp.models.train import SEGMENTATION
+from wow_hp.models.train_matching import MATCHING
 
 METRICS = "metrics.json"
 # models.yaml target name -> where the measured value sits in the step's results
@@ -32,6 +35,7 @@ TARGET_VALUES = {
             "smallest_segment_share": "smallest_share"},
     "matters": {"precision_min": "precision_min", "calibration_error_max": "calibration_error",
                 "coverage": "coverage"},
+    "interest": {"hit_at_3_vs_expert_model": "hit_vs_expert", "pushed_share_in_top3_max": "pushed_share"},
 }
 
 
@@ -45,6 +49,8 @@ class Context:
     goal_scores: pd.DataFrame
     concern_scores: pd.DataFrame
     segment_variants: dict[str, pd.Series]  # cluster labels from the input ablation
+    matching: dict | None = None  # step 3: the fitted models, profiles and split (`matching.joblib`)
+    held_out: HeldOut | None = None  # step 3: held-out profiles and the chosen model's scores
 
 
 def eval_dir() -> Path:
@@ -60,8 +66,9 @@ def target_checks(cfg: Config, step: str, results: dict) -> list[dict]:
     return out
 
 
-def evaluate_steps_1_2(cfg: Config, log: Callable[[str], None] = print) -> tuple[dict, Context]:
-    t = T.load(cfg)
+def evaluate_steps_1_2(cfg: Config, log: Callable[[str], None] = print,
+                       tables: T.Tables | None = None) -> tuple[dict, Context]:
+    t = T.load(cfg) if tables is None else tables
     as_of = T.latest_as_of(t)
     seg = contracts.read("segments", run=RUN, cfg=cfg)
     gs = contracts.read("goal_scores", run=RUN, cfg=cfg)
@@ -79,6 +86,21 @@ def evaluate_steps_1_2(cfg: Config, log: Callable[[str], None] = print) -> tuple
     matters = matters_checks(cfg, inputs, t["stated_goals"], gs, cs, log=log)
     matters["targets"] = target_checks(cfg, "matters", matters)
     return {"who": who, "matters": matters}, Context(t, inputs, seg, gs, cs, variant_labels)
+
+
+def evaluate_step_3(cfg: Config, ctx: Context, log: Callable[[str], None] = print) -> dict:
+    """Step 3 on held-out customers. Fills `ctx.matching` and `ctx.held_out` for the simulation-only check."""
+    t = ctx.tables
+    if "takeup" not in t:
+        t["takeup"] = contracts.read("takeup", run="history", cfg=cfg)
+    art = joblib.load(models_dir() / MATCHING)
+    if pd.Timestamp(art["as_of"]) != T.latest_as_of(t):
+        raise ValueError("the fitted models are from another run; run `uv run wow train` first")
+    log("Checks, step 3: What may interest you")
+    interest, held = interest_checks(cfg, t, art, log=log)
+    interest["targets"] = target_checks(cfg, "interest", interest)
+    ctx.matching, ctx.held_out = art, held
+    return interest
 
 
 def _clean(x):

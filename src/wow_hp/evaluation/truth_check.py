@@ -11,25 +11,35 @@ Steps 1–2 (M3):
 - E5: goals implied only by behaviour (no linked concern present), found by the AI-based model vs rules;
 - concerns: rule-based and AI-based concerns against the true concerns at the as-of date, and the rules
   also at the month end before the logged months (true concerns fall as take-ups resolve them).
+
+Step 3 (M4):
+- E1: the learned concern-product links against the true fit; are the secondary links the expert model
+  does not know found (positive weight in the outcome-weighted model, positive lift in the data)?
+- E2: where each planted concern pair ranks among the 45 pairs the combination signal learned for its product;
+- E3: the planted pushed products, their pushed share in the top 3 with raw sales and with outcome weighting;
+- E11: matching side only, consolidation against the true "spread across banks" concern. The consent rule is
+  step 4 (M5) and the consolidation uplift is step 6 (M7).
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.stats import spearmanr
 from sklearn.metrics import adjusted_rand_score, roc_auc_score
 
 from wow_hp.config import Config, parse_target
 from wow_hp.contracts.truth import read_truth
+from wow_hp.evaluation.interest import HeldOut
 from wow_hp.evaluation.matters import ece
 from wow_hp.features import tables as T
 from wow_hp.features.goals import GoalInputs
 from wow_hp.rules.concerns import fired
 
 
-def concerns_at(cfg: Config, when: pd.Timestamp, ids: pd.Index) -> pd.DataFrame:
+def concerns_at(cfg: Config, when: pd.Timestamp, ids: pd.Index, tc: pd.DataFrame | None = None) -> pd.DataFrame:
     """Customers x concerns: true intensity at the end of `when` (starting rows plus dated changes)."""
-    tc = read_truth("truth_concerns")
+    tc = read_truth("truth_concerns") if tc is None else tc
     tc = tc[tc["as_of"] < T.window_end(when)].sort_values("as_of", kind="stable")
     last = tc.groupby(["customer_id", "concern"])["intensity"].last().unstack()
     return last.reindex(index=ids, columns=cfg.taxonomy.concern_ids).fillna(0.0)
@@ -155,3 +165,133 @@ def steps_1_2(cfg: Config, t: T.Tables, inputs: GoalInputs, segments: pd.DataFra
               concern_scores: pd.DataFrame, variants: dict[str, pd.Series] | None = None) -> dict:
     return {"who": check_who(cfg, segments, variants),
             "matters": check_matters(cfg, t, inputs, goal_scores, concern_scores)}
+
+
+def _status(met: list[bool]) -> str:
+    return "recovered" if all(met) else ("partial" if any(met) else "missed")
+
+
+def check_interest(cfg: Config, interest: dict, art: dict, held: HeldOut) -> dict:
+    """E1, E2, E3 and the matching side of E11, from the step 3 results and the fitted models."""
+    ic = cfg.models.interest
+    thr = cfg.models.matters.threshold
+    concerns = list(cfg.taxonomy.concern_ids)
+    l2 = list(art["l2"])
+    eff = read_truth("truth_effects")
+    sim = {k: parse_target(v) for k, v in ic.sim_only.items()}
+
+    # E1: true fit vs the learned links. kind: expert (in products.yaml), secondary (planted, unknown to it).
+    e1 = eff[(eff["effect"] == "E1") & eff["key_2"].notna()]
+    background = float(eff.loc[(eff["effect"] == "E1") & (eff["key_1"] == "background"), "value"].iloc[0])
+    fit = pd.DataFrame(background, index=concerns, columns=l2)
+    kind = pd.DataFrame("background", index=concerns, columns=l2)
+    for r in e1.itertuples():
+        fit.loc[r.key_1, r.key_2] = r.value
+        kind.loc[r.key_1, r.key_2] = r.key_3
+    lift = pd.DataFrame(interest["lift"]["values"], index=interest["lift"]["l2"],
+                        columns=interest["lift"]["concerns"]).T.reindex(index=concerns, columns=l2)
+    weight = pd.DataFrame(art["models"]["good"].regression.main.T, index=concerns, columns=l2)
+    links = pd.DataFrame({"fit": fit.stack(), "kind": kind.stack(), "lift_pts": lift.stack(),
+                          "weight": weight.stack()}).rename_axis(["concern", "l2"]).reset_index()
+    by_kind = []
+    for k in ("expert", "secondary", "background"):
+        m = links[links["kind"] == k]
+        by_kind.append({"kind": k, "links": len(m), "positive_weight": float((m["weight"] > 0).mean()),
+                        "positive_lift": float((m["lift_pts"] > 0).mean()),
+                        "mean_lift_pts": float(m["lift_pts"].mean())})
+    sec = next(r for r in by_kind if r["kind"] == "secondary")
+    hit_met = next(r["met"] for r in interest["targets"] if r["metric"] == "hit_at_3_vs_expert_model")
+    sec_met = bool(sim["secondary_links_found"].met(sec["positive_weight"]))
+    not_bg = links["kind"] != "background"
+    e1_out = {
+        "by_kind": by_kind,
+        "secondary_found": sec["positive_weight"],
+        "secondary_target": ic.sim_only["secondary_links_found"],
+        "secondary_met": sec_met,
+        "secondary_vs_background_auc": _auc((links["kind"] == "secondary").to_numpy()[
+            (links["kind"] != "expert").to_numpy()], links["weight"].to_numpy()[(links["kind"] != "expert").to_numpy()]),
+        "spearman_lift_vs_fit": float(spearmanr(links["lift_pts"], links["fit"]).statistic),
+        "spearman_weight_vs_fit_links": float(spearmanr(links.loc[not_bg, "weight"], links.loc[not_bg, "fit"]).statistic),
+        "secondary_links": links[links["kind"] == "secondary"].sort_values(["concern", "l2"]).to_dict("records"),
+        "hit_vs_expert_met": bool(hit_met),
+        "status": _status([bool(hit_met), sec_met]),
+    }
+
+    # E2: rank of each planted pair among the pairs learned for its product, and the excess in the data.
+    table = pd.DataFrame(interest["combination_table"])
+    ex, y = art["examples"], art["labels"]["good"]
+    train = (art["split"].reindex(ex["customer_id"]) == "train").to_numpy()
+    present = ex[concerns].to_numpy(dtype=float)[train] >= thr
+    yt = y[train]
+    h_present = held.examples[concerns].to_numpy(dtype=float) >= thr
+    e2 = []
+    for r in eff[eff["effect"] == "E2"].itertuples():
+        a, b, prod = r.key_1, r.key_2, r.key_3
+        row = table[(table["l2"] == prod) & (((table["concern_a"] == a) & (table["concern_b"] == b))
+                                             | ((table["concern_a"] == b) & (table["concern_b"] == a)))]
+        ia, ib, j = concerns.index(a), concerns.index(b), l2.index(prod)
+        both = present[:, ia] & present[:, ib]
+        only_a, only_b = present[:, ia] & ~present[:, ib], ~present[:, ia] & present[:, ib]
+        neither = ~present[:, ia] & ~present[:, ib]
+        rate = {name: float(yt[m, j].mean()) if m.any() else None
+                for name, m in (("both", both), ("a_only", only_a), ("b_only", only_b), ("neither", neither))}
+        # What main effects alone give on the logit scale (odds multiply), approximately for small rates.
+        mult = (rate["a_only"] * rate["b_only"] / rate["neither"]
+                if None not in (rate["a_only"], rate["b_only"]) and rate["neither"] else None)
+        rank = int(row["rank_for_l2"].iloc[0]) if len(row) else None
+        # Held-out profiles: is the product in the top 3 with both concerns, and with one of them?
+        top = (held.score > held.score[:, [held.l2.index(prod)]]).sum(axis=1) < ic.top_n
+        h_both = h_present[:, ia] & h_present[:, ib]
+        h_one = h_present[:, ia] ^ h_present[:, ib]
+        e2.append({"concern_a": a, "concern_b": b, "l2": prod, "planted_lift": float(r.value),
+                   "profiles_with_both": int(both.sum()),
+                   "rank_for_l2": rank, "pairs_for_l2": int((table["l2"] == prod).sum()),
+                   "learned_lift_pts": float(row["lift_pts"].iloc[0]) if len(row) else None,
+                   "coef": float(row["coef"].iloc[0]) if len(row) else None,
+                   "good_rate_both": rate["both"], "good_rate_a_only": rate["a_only"],
+                   "good_rate_b_only": rate["b_only"], "good_rate_neither": rate["neither"],
+                   "good_rate_main_effects_only": mult,
+                   "in_top3_both": float(top[h_both].mean()) if h_both.any() else None,
+                   "in_top3_one": float(top[h_one].mean()) if h_one.any() else None,
+                   "met": rank is not None and bool(sim["combination_rank_max"].met(rank))})
+    e2_out = {"pairs": e2, "target": ic.sim_only["combination_rank_max"],
+              "found": int(sum(p["met"] for p in e2)), "status": _status([p["met"] for p in e2])}
+
+    # E3: the planted pushed products, and their share of top 3s with each method.
+    e3 = eff[eff["effect"] == "E3"]
+    pushed = sorted(e3["key_1"].unique())
+    resolve = e3[e3["key_3"] == "resolve_rate"].set_index("key_1")["value"].to_dict()
+    methods = {m["name"]: m["pushed_share"] for m in interest["methods"]}
+    raw, chosen = interest["methods"][2]["pushed_share"], interest["methods"][3]["pushed_share"]
+    limit = parse_target(ic.targets["pushed_share_in_top3_max"])
+    e3_out = {
+        "planted_pushed": pushed,
+        "campaign_list_matches": sorted(ic.campaign_products) == pushed,
+        "planted_resolve_rate": resolve,
+        "observed_good_share": interest["campaign_good_share"],
+        "pushed_share": methods,
+        "raw_sales": raw, "weighted_by_outcome": chosen,
+        "status": _status([sorted(ic.campaign_products) == pushed, raw > chosen, bool(limit.met(chosen))]),
+    }
+
+    # E11, matching side: consolidation for held-out profiles with and without the true concern.
+    tc = read_truth("truth_concerns")
+    hx = held.examples
+    true_spread = np.zeros(len(hx), dtype=bool)
+    for c in hx["cutoff"].unique():
+        m = (hx["cutoff"] == c).to_numpy()
+        ids = pd.Index(hx.loc[m, "customer_id"])
+        true_spread[m] = (concerns_at(cfg, pd.Timestamp(c), ids, tc)["spread_across_banks"] > 0).to_numpy()
+    j = held.l2.index("consolidation")
+    rank = (held.score > held.score[:, [j]]).sum(axis=1) + 1
+    in_top = rank <= ic.top_n
+    e11_out = {
+        "profiles": len(hx), "true_spread_share": float(true_spread.mean()),
+        "in_top3_with_true_concern": float(in_top[true_spread].mean()) if true_spread.any() else None,
+        "in_top3_without": float(in_top[~true_spread].mean()) if (~true_spread).any() else None,
+        "score_auc_vs_true_concern": _auc(true_spread, held.score[:, j]),
+        "planted_uplift_per_held_away_share": float(eff.loc[
+            (eff["effect"] == "E11") & (eff["key_1"] == "consolidation_uplift_per_held_away_share"), "value"].iloc[0]),
+        "status": "matching side only: the consent rule is step 4 (M5), the uplift step 6 (M7)",
+    }
+    return {"e1": e1_out, "e2": e2_out, "e3": e3_out, "e11": e11_out}

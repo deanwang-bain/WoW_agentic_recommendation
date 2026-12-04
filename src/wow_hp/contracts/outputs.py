@@ -1,4 +1,4 @@
-"""Pandera schemas for model outputs: what steps 1–2 produce for every customer (added in M3).
+"""Pandera schemas for model outputs: what steps 1–3 produce for every customer (M3, M4).
 
 These are derived tables, not inputs: they are the same whether the inputs are synthetic or real. They sit
 under `data/models/` and go through the same validated read and write as the observable tables. Rule-based
@@ -60,7 +60,23 @@ def output_schemas(cfg: Config) -> dict[str, DataFrameSchema]:
         "evidence": Column(str, nullable=True),  # the latest matching text
     }, unique=["customer_id", "concern"])
 
-    return {"segments": segments, "goal_scores": goal_scores, "concern_scores": concern_scores}
+    l2 = [x.id for x in cfg.products.l2]
+    matching = _schema({
+        "customer_id": Column(str),
+        "as_of": Column("datetime64[ns]"),
+        "l2": Column(str, Check.isin(l2)),
+        "score": _share(),  # AI-based, weighted by outcome: affinity + people_like_you + combination
+        "affinity": _share(),
+        "people_like_you": _share(),
+        "combination": Column(float, Check.in_range(-1, 1)),  # concern pairs can lower a product as well
+        "rank": Column(int, Check.ge(1)),  # by score, ties to the more popular product
+        "raw_score": _share(),  # the same model trained on raw sales, for comparison
+        "expert_score": _share(),  # rule-based: the strongest linked concern in the profile
+        "expert": Column(bool),  # the expert model links the product to a concern the customer has
+    }, unique=["customer_id", "l2"])
+
+    return {"segments": segments, "goal_scores": goal_scores, "concern_scores": concern_scores,
+            "matching": matching}
 
 
 __all__ = ["RUN", "SPLITS", "output_schemas"]

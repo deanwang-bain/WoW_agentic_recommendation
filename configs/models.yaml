@@ -58,12 +58,26 @@ matters:
     protection_short:    "life cover|covered if|under-?insured"
     legacy_unplanned:    "inherit|\\ba will\\b|\\bwill or\\b|a trust|beneficiar|nominations|passing on wealth"
 interest:
-  model: neighbourhood_cf            # on concern profiles, outcome-weighted; k = 25
-  k_neighbours: 25
+  model: neighbourhood_cf            # on concern profiles, outcome-weighted, plus concern affinity and pairs (M4)
+  k_neighbours: 25                   # design default; M4 tunes k on validation customers (tuning.k_neighbours)
   later: factorization               # implicit ALS or a LightFM-style hybrid for new products
   baselines: [most_popular, expert_model, cf_raw_sales]
   holdout_share: 0.2
   targets: {hit_at_3_vs_expert_model: "+2 pts or better", pushed_share_in_top3_max: "<= 0.05"}
+  # Added in M4.
+  cutoff_every_months: 3             # concern profiles at every third month end while take-up outcomes are known
+  window_days: 90                    # a take-up belongs to a profile if it follows within this many days
+  tuning:                            # chosen on validation customers inside the training 80%, never on the held-out 20%
+    validation_share: 0.25
+    k_neighbours: [25, 100, 400]     # 25 is the design default
+    people_like_you_weight: [0.0, 0.1, 0.25, 0.5]   # score = weight x neighbours + rest x concern model
+  neighbour_prior: 25                # neighbour rates are pulled toward the product's base rate by this many neighbours
+  regularization_c: 1.0              # logistic regression per L2 on the concern profile and concern pairs
+  top_n: 3
+  n_jobs: 4                          # threads for the neighbour search (exact, so results do not depend on it)
+  held_away_bands: [0.20, 0.35, 0.50]   # E11 check: consolidation by the held-away share the bank can see
+  campaign_products: [dci, autocall_note]   # sold through sales campaigns: measures pushed share only, never a model input
+  sim_only: {secondary_links_found: ">= 0.50", combination_rank_max: "<= 3"}
 product:
   preference_model: multiclass_gradient_boosting   # product type preference; never in the pass or block decision
   targets: {suitability_breaches: "== 0", replay_identical: "== 1.0", preference_top1_vs_popular: "+15 pts or better"}
