@@ -91,10 +91,23 @@ product:
              subsample_freq: 1, colsample_bytree: 0.8, reg_lambda: 1.0, n_jobs: 4}
   sim_only: {yield_seeker_auc: ">= 0.60"}   # E4: preferred-type share separates true yield seekers from the rest
 when:
-  model: hidden_markov_model         # hmmlearn CategoricalHMM, 5 states, Baum–Welch, unsupervised
+  model: hidden_markov_model         # hmmlearn, one state per stage, Baum–Welch, unsupervised. One step per customer-day: the
+                                     # day's in-session events (categorical) and its session count (Poisson around the customer's own rate)
   init: rule_anchors                 # anchor events seed and name the states; never used as training labels
+  outside_sessions: [idle_7d]        # logged without a session: left out of the day's events, still an anchor
+  holdout_share: 0.20                # customers held out for the label-free checks
+  train_customers: 5000              # Baum–Welch on a sample of the training customers, twelve months each
+  n_iter: 200
+  tol_per_day: 1.0e-6                # stop when the log-likelihood gains less than this per customer-day
+  init_stay: 0.60                    # starting transitions: stay with this probability, else move evenly
+  init_noise: 0.50                   # starting events of the states without an anchor: the overall mix, jittered (seeded)
+  emission_pseudo: 1.0               # pseudo-count per state and event in each M-step
+  order_event: submit_order
+  order_ready: [optimize, transact]  # stage before an order: the model already had the customer in one of these
+  events_kept: 20                    # per customer, the latest events written with their stage probabilities
   label_free_checks: [stage_before_order, next_action_lift, stability, heldout_loglik_vs_no_stage]
-  sim_only: [confusion_vs_truth, transition_recovery]
+  targets: {loglik_gain: ">= 0.02", next_action_lift: ">= 1.10", switches_per_session: "<= 0.5"}   # set in M6 before the first run
+  sim_only: {transition_mae: "<= 0.05", states_named_right: "== 1.0"}   # confusion_vs_truth, transition_recovery
 action:
   wording: templates                 # optional LLM with retrieval of house views when genai.enabled
   push_decision: uplift_t_learner    # LightGBM base learners on randomized pushes

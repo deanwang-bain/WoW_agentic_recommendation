@@ -1,5 +1,5 @@
-"""`wow evaluate`: steps 1–2 (label-free and fact-find checks) and step 3 (held-out take-ups), targets from
-`models.yaml`, saved results.
+"""`wow evaluate`: steps 1–2 (label-free and fact-find checks), step 3 (held-out take-ups), step 4 (rules,
+replay, preference) and step 5 (label-free stage checks), targets from `models.yaml`, saved results.
 
 Results go to `data/eval/metrics.json`, one key per step, so the dashboard export reads numbers and never
 computes them. Simulation-only checks live in `truth_check.py` and are added by the CLI when truth exists.
@@ -22,6 +22,7 @@ from wow_hp.contracts.outputs import RUN
 from wow_hp.evaluation.interest import HeldOut, interest_checks
 from wow_hp.evaluation.matters import matters_checks
 from wow_hp.evaluation.product import product_checks
+from wow_hp.evaluation.stage import StageEval, example_stream, when_checks
 from wow_hp.evaluation.who import who_checks
 from wow_hp.features import tables as T
 from wow_hp.features.goals import GoalInputs, goal_inputs
@@ -29,6 +30,7 @@ from wow_hp.models.common import models_dir, seed_for
 from wow_hp.models.train import SEGMENTATION
 from wow_hp.models.train_matching import MATCHING
 from wow_hp.models.train_product import PREFERENCE, STEP4
+from wow_hp.models.train_stage import STAGE, STEP5, load_store
 
 METRICS = "metrics.json"
 # models.yaml target name -> where the measured value sits in the step's results
@@ -40,6 +42,8 @@ TARGET_VALUES = {
     "interest": {"hit_at_3_vs_expert_model": "hit_vs_expert", "pushed_share_in_top3_max": "pushed_share"},
     "product": {"suitability_breaches": "breaches", "replay_identical": "replay_identical",
                 "preference_top1_vs_popular": "pref_top1_vs_popular"},
+    "when": {"loglik_gain": "loglik_gain", "next_action_lift": "next_action_lift",
+             "switches_per_session": "switches_per_session"},
 }
 
 
@@ -56,6 +60,7 @@ class Context:
     matching: dict | None = None  # step 3: the fitted models, profiles and split (`matching.joblib`)
     held_out: HeldOut | None = None  # step 3: held-out profiles and the chosen model's scores
     preference: dict | None = None  # step 4: the fitted preference model, examples and split
+    stage: StageEval | None = None  # step 5: the event store, fitted model and held-out filtering
 
 
 def eval_dir() -> Path:
@@ -125,6 +130,23 @@ def evaluate_step_4(cfg: Config, ctx: Context, log: Callable[[str], None] = prin
     product["targets"] = target_checks(cfg, "product", product)
     ctx.preference = art
     return product
+
+
+def evaluate_step_5(cfg: Config, ctx: Context, log: Callable[[str], None] = print) -> dict:
+    """Step 5: label-free stage checks on held-out customers."""
+    t = ctx.tables
+    for name in STEP5:
+        if name not in t:
+            t[name] = contracts.read(name, run="history", cfg=cfg)
+    art = joblib.load(models_dir() / STAGE)
+    if pd.Timestamp(art["as_of"]) != T.latest_as_of(t):
+        raise ValueError("the fitted models are from another run; run `uv run wow train` first")
+    log("Checks, step 5: When to engage")
+    store, _ = load_store(cfg, t)
+    when, ctx.stage = when_checks(cfg, store, art["model"], art["split"], art["train_ids"], log=log)
+    when["targets"] = target_checks(cfg, "when", when)
+    when["example"] = example_stream(cfg, ctx.stage)
+    return when
 
 
 def _clean(x):

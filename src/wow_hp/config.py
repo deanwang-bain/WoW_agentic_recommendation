@@ -793,8 +793,20 @@ class ProductCfg(_Strict):
 class WhenCfg(_Strict):
     model: str
     init: str
+    outside_sessions: list[str]  # events logged without a session: not among the day's events
+    holdout_share: float = Field(gt=0, lt=1)
+    train_customers: int = Field(gt=0)
+    n_iter: int = Field(gt=0)
+    tol_per_day: float = Field(gt=0)
+    init_stay: float = Field(gt=0, lt=1)
+    init_noise: float = Field(ge=0)
+    emission_pseudo: float = Field(ge=0)
+    order_event: str
+    order_ready: list[str] = Field(min_length=1)
+    events_kept: int = Field(gt=0)
     label_free_checks: list[str]
-    sim_only: list[str]
+    targets: Targets
+    sim_only: Targets
 
 
 class ActionCfg(_Strict):
@@ -935,6 +947,9 @@ class Config(_Strict):
         exactly("models.matters.keywords", mo.matters.keywords, concerns)
         unknown("models.matters.pension.l2", {mo.matters.pension.l2}, l2)
         unknown("models.interest.campaign_products", mo.interest.campaign_products, l2)
+        unknown("models.when.outside_sessions", mo.when.outside_sessions, set(tx.event_ids))
+        unknown("models.when.order_event", {mo.when.order_event}, set(tx.event_ids) - set(mo.when.outside_sessions))
+        unknown("models.when.order_ready", mo.when.order_ready, set(stages))
         if errors:
             raise ValueError("config files disagree:\n  " + "\n  ".join(errors))
         return self

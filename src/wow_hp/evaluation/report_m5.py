@@ -168,11 +168,12 @@ def write_report(cfg: Config, r: dict) -> Path:
     out += _findings(pr, sim)
     add("## Open items\n")
     add(f"1. **Preference target not met ({_pts(pr['pref_top1_vs_popular'])} against "
-        f"{pc.targets['preference_top1_vs_popular']}).**"
+        f"{pc.targets['preference_top1_vs_popular']}; decided after M5: the target stays and is reported as not "
+        "met).**"
         + (f" The ceiling is {_pts(sim['ceiling']['vs_popular'])}." if sim else "")
-        + " Options: (a) keep the target and report it as not met; (b) measure the preference in a way that suits "
-        "an eight-way choice, such as top-2 accuracy or the log-loss gain over base rates; (c) set the target from "
-        "the ceiling. Nothing in the simulator was changed; your call.")
+        + " The other options were to measure the preference in a way that suits an eight-way choice (top-2 "
+        "accuracy, or the log-loss gain over base rates) or to set the target from the ceiling. Nothing in the "
+        "simulator was changed.")
     if sim and sim["e4"]["status"] != "recovered":
         add(f"2. **E4 {sim['e4']['status']} (AUC {_f(sim['e4']['auc'], 2)}).** Yield taste shows only through what "
             "customers held and took up, and CKA explains more of the type choice than taste does. An input that "

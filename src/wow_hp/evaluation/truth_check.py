@@ -25,12 +25,20 @@ Step 4 (M5):
   in the direction planted (seekers: structured and deposits; others: funds, ETFs and bonds)?
 - ceiling: the same preference model, also given the true yield taste, segment and concern intensities, on
   the same split. How much top-1 accuracy the world allows; the bank never has these inputs.
+
+Step 5 (M6):
+- E6 confusion: the true daily stage against the model's stage at the end of each day (forward-filtered, as
+  WoW runs it) on held-out customers, on all days and on days with a session; the rule-based stage and the
+  smoothed stage (the whole year, for reference) alongside;
+- E6 transition recovery: fitted transitions, long-run shares, event mixes and session levels against the
+  planted ones; are the states named right (the assignment that best matches the truth is the anchors' one)?
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import linear_sum_assignment
 from scipy.stats import spearmanr
 from sklearn.metrics import adjusted_rand_score, roc_auc_score
 
@@ -38,10 +46,12 @@ from wow_hp.config import Config, parse_target
 from wow_hp.contracts.truth import read_truth
 from wow_hp.evaluation.interest import HeldOut
 from wow_hp.evaluation.matters import ece
+from wow_hp.evaluation.stage import StageEval
 from wow_hp.features import tables as T
 from wow_hp.features.goals import GoalInputs
 from wow_hp.features.preference import inputs_for, preference_inputs
 from wow_hp.models.preference import fit_preference
+from wow_hp.models.stage import day_matrix
 from wow_hp.rules.concerns import fired
 
 
@@ -359,3 +369,85 @@ def check_product(cfg: Config, product: dict, art: dict, t: T.Tables) -> dict:
                     "vs_popular": top1 - product["pref_top1_popular"],
                     "inputs_added": ["true yield taste", "true segment", "true concern intensities"]},
     }
+
+
+def _confusion(truth: np.ndarray, pred: np.ndarray, k: int) -> np.ndarray:
+    """Rows: true stage; columns: model stage; each row sums to 1."""
+    m = np.zeros((k, k))
+    np.add.at(m, (truth, pred), 1)
+    return m / np.maximum(m.sum(axis=1, keepdims=True), 1)
+
+
+def check_when(cfg: Config, when: dict, ev: StageEval) -> dict:
+    """E6: the stage model against the true stages and the planted stage dynamics."""
+    tx = cfg.taxonomy
+    stages = tx.stage_ids
+    k = len(stages)
+    st, model = ev.store, ev.model
+    ids = st.ids[ev.test_rows]
+    ts = read_truth("truth_stages")
+    ts = ts[ts["customer_id"].isin(ids)]
+    day = ((ts["date"].to_numpy(dtype="datetime64[ns]") - st.days[0].to_datetime64()) // np.timedelta64(1, "D"))
+    ok = (day >= 0) & (day < len(st.days))
+    truth = np.full((len(ids), len(st.days)), -1, dtype=np.int8)
+    truth[ids.get_indexer(ts["customer_id"])[ok], day[ok]] = pd.Categorical(ts["stage"], categories=stages).codes[ok]
+    anxious = np.zeros_like(truth, dtype=bool)
+    anxious[ids.get_indexer(ts["customer_id"])[ok], day[ok]] = ts["anxious_after_drawdown"].to_numpy()[ok]
+    valid = truth >= 0
+    active = valid & (st.sessions[ev.test_rows] > 0)
+
+    filtered = ev.filtered.alpha.argmax(axis=2)
+    x = day_matrix(st, ev.test_rows)
+    smoothed = model.hmm.predict_proba(x, np.full(len(ids), len(st.days))).argmax(axis=1).reshape(len(ids), -1)
+    rule = ev.rule_days
+
+    def acc(pred: np.ndarray, where: np.ndarray) -> float:
+        return float((pred[where] == truth[where]).mean())
+
+    conf = _confusion(truth[valid], filtered[valid], k)
+    conf_active = _confusion(truth[active], filtered[active], k)
+    conf_rule = _confusion(truth[valid], rule[valid], k)
+    rr, cc = linear_sum_assignment(-conf_active)
+    named_right = float((cc[np.argsort(rr)] == np.arange(k)).mean())
+
+    tr = cfg.world.planted_effects.E6_stage_dynamics.transitions
+    p_true = np.array([[tr[a][b] for b in stages] for a in stages])
+    vals, vecs = np.linalg.eig(p_true.T)
+    pi_true = np.real(vecs[:, np.argmin(np.abs(vals - 1))])
+    pi_true = pi_true / pi_true.sum()
+    p_fit = np.asarray(when["transitions"])
+    err = np.abs(p_fit - p_true)
+    sp = cfg.world.stage_process
+    mult = np.array([sp.session_multiplier[s] for s in stages])
+    rate_true = mult / float(pi_true @ mult)
+    em_true = np.array([[sp.emissions[s].get(e, 0.0) for e in model.events] for s in stages])
+    em_true = em_true / em_true.sum(axis=1, keepdims=True)
+    tv = 0.5 * np.abs(model.emission - em_true).sum(axis=1)
+
+    targets = cfg.models.when.sim_only
+    mae = float(err.mean())
+    checks = {"transition_mae": mae, "states_named_right": named_right}
+    met = {m: bool(parse_target(t).met(checks[m])) for m, t in targets.items()}
+    hub = stages.index(tx.hub)
+    return {"e6": {
+        "transition_mae": mae, "transition_max_error": float(err.max()),
+        "transitions_true": p_true.round(4).tolist(), "transitions_fit": p_fit.tolist(),
+        "stationary_true": pi_true.tolist(), "stationary_fit": when["stationary"],
+        "occupancy_true": {s: float((truth[valid] == i).mean()) for i, s in enumerate(stages)},
+        "session_rate_true": rate_true.tolist(), "session_rate_fit": when["session_rate"],
+        "emission_tv": dict(zip(stages, tv.round(4).tolist(), strict=True)),
+        "states_named_right": named_right, "best_match": [stages[c] for c in cc[np.argsort(rr)]],
+        "targets": [{"metric": m, "value": checks[m], "target": t, "met": met[m]} for m, t in targets.items()],
+        "status": _status(list(met.values())),
+    }, "confusion": {
+        "filtered": conf.round(4).tolist(), "filtered_active": conf_active.round(4).tolist(),
+        "rule": conf_rule.round(4).tolist(),
+        "accuracy": {"filtered": acc(filtered, valid), "filtered_active": acc(filtered, active),
+                     "smoothed": acc(smoothed, valid), "rule": acc(rule, valid), "rule_active": acc(rule, active),
+                     "always_hub": float((truth[valid] == hub).mean()),
+                     "filtered_anxious": acc(filtered, valid & anxious),
+                     "filtered_calm": acc(filtered, valid & ~anxious)},
+        "recall": dict(zip(stages, np.diag(conf).round(4).tolist(), strict=True)),
+        "recall_rule": dict(zip(stages, np.diag(conf_rule).round(4).tolist(), strict=True)),
+        "active_day_share": float(active.sum() / valid.sum()), "anxious_day_share": float(anxious[valid].mean()),
+    }}

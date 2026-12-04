@@ -38,8 +38,10 @@ See `prompts/00-kickoff.md`.
 - Accept: zero breaches, identical replay, preference beats most popular; E4 recovered
 - Done: `reports/m5_product.md` (0 breaches, replay 100%; preference +8 pts, below the +15 target, ceiling +9; E4 partial)
 ### M6 Step 5: stage model
-- [ ] hmmlearn CategoricalHMM, Baum–Welch, rule anchors name states; forward filtering per customer
+- [x] hmmlearn CategoricalHMM, Baum–Welch, rule anchors name states; forward filtering per customer
 - Accept: label-free checks; transition recovery and confusion (sim only); E6 recovered
+- Done: `reports/m6_stages.md` (E6 recovered, transition error 0.002; label-free targets met; one step per customer-day
+  on hmmlearn's `BaseHMM`, since a day holds several events and a session count; see its choices)
 ### M7 Step 6: next best action
 - [ ] Stage gate, push limits, cooling-off; templated wording (LLM optional) with checks; T-learner uplift
 - [ ] Simulated delays from `world.yaml: latency`

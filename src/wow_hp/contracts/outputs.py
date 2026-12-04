@@ -1,4 +1,4 @@
-"""Pandera schemas for model outputs: what steps 1–4 produce for every customer (M3–M5).
+"""Pandera schemas for model outputs: what steps 1–5 produce for every customer (M3–M6).
 
 These are derived tables, not inputs: they are the same whether the inputs are synthetic or real. They sit
 under `data/models/` and go through the same validated read and write as the observable tables. Rule-based
@@ -104,8 +104,30 @@ def output_schemas(cfg: Config) -> dict[str, DataFrameSchema]:
         "reason": Column(str, Check.str_length(min_value=1)),
     }, unique=["customer_id", "l2"])
 
+    stage_ids = tx.stage_ids
+    stage_probs = {f"p_{s}": _share() for s in stage_ids}  # AI-based, forward-filtered: events up to then only
+    stages_now = _schema({
+        "customer_id": Column(str, unique=True),
+        "as_of": Column("datetime64[ns]"),
+        "rule_stage": Column(str, Check.isin(stage_ids)),  # the latest anchor event within anchor_days, else the hub
+        "stage": Column(str, Check.isin(stage_ids)),  # AI-based: the most likely stage at the end of the day
+        "conf": _share(),
+        **stage_probs,
+    })
+
+    stage_events = _schema({
+        "customer_id": Column(str),
+        "ts": Column("datetime64[ns]"),
+        "session_id": Column(str),
+        "event": Column(str, Check.isin(tx.event_ids)),
+        "rule_stage": Column(str, Check.isin(stage_ids)),  # after the event
+        "stage": Column(str, Check.isin(stage_ids)),  # AI-based, after the event
+        **stage_probs,
+    })
+
     return {"segments": segments, "goal_scores": goal_scores, "concern_scores": concern_scores,
-            "matching": matching, "type_preference": type_preference, "fit": fit}
+            "matching": matching, "type_preference": type_preference, "fit": fit, "stages": stages_now,
+            "stage_events": stage_events}
 
 
 __all__ = ["OUTCOMES", "RUN", "SPLITS", "output_schemas"]

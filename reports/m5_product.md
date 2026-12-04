@@ -173,7 +173,7 @@ The same model, also given true yield taste, true segment, true concern intensit
 
 ## Open items
 
-1. **Preference target not met (+8.3 pts against +15 pts or better).** The ceiling is +9.4 pts. Options: (a) keep the target and report it as not met; (b) measure the preference in a way that suits an eight-way choice, such as top-2 accuracy or the log-loss gain over base rates; (c) set the target from the ceiling. Nothing in the simulator was changed; your call.
+1. **Preference target not met (+8.3 pts against +15 pts or better; decided after M5: the target stays and is reported as not met).** The ceiling is +9.4 pts. The other options were to measure the preference in a way that suits an eight-way choice (top-2 accuracy, or the log-loss gain over base rates) or to set the target from the ceiling. Nothing in the simulator was changed.
 2. **E4 partial (AUC 0.56).** Yield taste shows only through what customers held and took up, and CKA explains more of the type choice than taste does. An input that tracks yield taste more directly (for example, the yield of past take-ups) could be tried.
 3. **Routed share is 0.0%.** The complex products are DCI and the notes, which outcome weighting in step 3 moves down (M4, E3), so they rarely reach a top three. The demo's "Routed to the RM" figure will show this run's value.
 4. **Dashboard fields (M8).** `matching[].outcome` = this table's outcome; `pick` and `l3` from the picks; `preference` = the customer's predicted share per product type; `evaluation.product` = breaches, replay_identical, pref_top1, pref_top1_popular, routed_share.
